@@ -4,20 +4,20 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   group('formatMoney', () {
     test('agrupa miles con punto y usa coma decimal', () {
-      expect(formatMoney(123456), '1.234,56 €');
-      expect(formatMoney(5), '0,05 €');
-      expect(formatMoney(100000000), '1.000.000,00 €');
+      expect(formatMoney(123456), '1.234,56\u00a0€');
+      expect(formatMoney(5), '0,05\u00a0€');
+      expect(formatMoney(100000000), '1.000.000,00\u00a0€');
     });
 
     test('los negativos llevan signo delante', () {
-      expect(formatMoney(-2550), '-25,50 €');
+      expect(formatMoney(-2550), '-25,50\u00a0€');
     });
   });
 
   test('formatSigned usa el menos tipográfico', () {
-    expect(formatSigned(1000), '+10,00 €');
-    expect(formatSigned(-1000), '−10,00 €');
-    expect(formatSigned(0), '0,00 €');
+    expect(formatSigned(1000), '+10,00\u00a0€');
+    expect(formatSigned(-1000), '−10,00\u00a0€');
+    expect(formatSigned(0), '0,00\u00a0€');
   });
 
   group('parseMoney', () {

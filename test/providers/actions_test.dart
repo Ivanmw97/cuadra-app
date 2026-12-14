@@ -1,5 +1,6 @@
 import 'package:cuadra/data/repositories/memory_repository.dart';
 import 'package:cuadra/data/repositories/repository.dart';
+import 'package:cuadra/domain/models/account.dart';
 import 'package:cuadra/domain/models/movement.dart';
 import 'package:cuadra/providers/actions.dart';
 import 'package:cuadra/providers/providers.dart';
@@ -20,9 +21,9 @@ ProviderContainer containerWith(Repositories repos) {
   final container = ProviderContainer(overrides: [repositoriesProvider.overrideWithValue(repos)]);
   addTearDown(container.dispose);
   container
-    ..listen(accountsProvider, (_, __) {})
-    ..listen(movementsProvider, (_, __) {})
-    ..listen(categoriesProvider, (_, __) {});
+    ..listen(accountsProvider, (_, _) {})
+    ..listen(movementsProvider, (_, _) {})
+    ..listen(categoriesProvider, (_, _) {});
   return container;
 }
 
@@ -66,7 +67,7 @@ void main() {
       await settle(container);
 
       await container.read(accountActionsProvider).setMain('b');
-      final items = (repos.accounts as MemoryRepository).items;
+      final items = (repos.accounts as MemoryRepository<Account>).items;
       expect(items.where((a) => a.main).map((a) => a.id), ['b']);
     });
 
@@ -78,10 +79,10 @@ void main() {
       final container = containerWith(repos);
       await settle(container);
 
-      final old = (repos.accounts as MemoryRepository).items.firstWhere((a) => a.id == 'old');
+      final old = (repos.accounts as MemoryRepository<Account>).items.firstWhere((a) => a.id == 'old');
       await container.read(accountActionsProvider).remove(old, moveToId: 'main');
 
-      expect((repos.accounts as MemoryRepository).items.map((a) => a.id), ['main']);
+      expect((repos.accounts as MemoryRepository<Account>).items.map((a) => a.id), ['main']);
       final moved = (repos.movements as MemoryRepository<Movement>).items.firstWhere((m) => m.id == '1');
       expect(moved.accountId, isNull);
     });
@@ -94,10 +95,10 @@ void main() {
       final container = containerWith(repos);
       await settle(container);
 
-      final main = (repos.accounts as MemoryRepository).items.firstWhere((a) => a.id == 'main');
+      final main = (repos.accounts as MemoryRepository<Account>).items.firstWhere((a) => a.id == 'main');
       await container.read(accountActionsProvider).remove(main, moveToId: 'other');
 
-      final left = (repos.accounts as MemoryRepository).items.single;
+      final left = (repos.accounts as MemoryRepository<Account>).items.single;
       expect(left.id, 'other');
       expect(left.main, isTrue);
     });
@@ -107,7 +108,7 @@ void main() {
       final container = containerWith(repos);
       await settle(container);
 
-      final accounts = (repos.accounts as MemoryRepository).items;
+      final accounts = (repos.accounts as MemoryRepository<Account>).items;
       final ok = await container.read(accountActionsProvider).transfer(from: accounts[0], to: accounts[1], cents: 2500, date: '2026-12-10');
       expect(ok, isTrue);
 
