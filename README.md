@@ -28,8 +28,8 @@ Si `flutter create` dejara un `test/widget_test.dart` de plantilla, el nuestro n
 
 ## Ajustes de plataforma
 
-- **Android**: `minSdk` 23 como mínimo (lo pide Firebase). En `android/app/build.gradle(.kts)`: `minSdk = 23`.
-- **iOS**: plataforma 15 o superior (`ios/Podfile`: `platform :ios, '15.0'`).
+- **Android**: el `minSdk` sale de `flutter.minSdkVersion` (24 con Flutter 3.44); no hace falta tocarlo.
+- **iOS**: plataforma 15 o superior (los plugins de Firebase lo piden). El proyecto usa Swift Package Manager y no tiene `Podfile`: `IPHONEOS_DEPLOYMENT_TARGET = 15.0` en `ios/Runner.xcodeproj/project.pbxproj`.
 - **Fuentes**: `google_fonts` descarga Space Grotesk la primera vez que hay red. Si se quiere sin red, se pueden incluir los `.ttf` en `assets/google_fonts/`.
 - **Google**: el inicio de sesión usa `FirebaseAuth.signInWithProvider(GoogleAuthProvider())`. Hay que registrar la huella SHA-1 en Firebase (Android) y el esquema de URL invertido (iOS), y probarlo en un dispositivo real.
 
