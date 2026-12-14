@@ -75,3 +75,9 @@ app.*.map.json
 **/ios/Flutter/flutter_export_environment.sh
 **/ios/ServiceDefinitions.json
 **/ios/Runner/GeneratedPluginRegistrant.*
+
+# Firma de iOS
+*.p12
+*.p8
+*.cer
+*.mobileprovision
