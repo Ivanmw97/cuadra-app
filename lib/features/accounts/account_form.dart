@@ -83,9 +83,11 @@ class _AccountFormState extends ConsumerState<AccountForm> {
     if (_name.text.trim().isEmpty) errors['name'] = 'Escribe un nombre.';
     if (cents == null) errors['balance'] = 'Escribe un importe válido.';
     if (_bankChoice == otherBank && bank == null && _kind != AccountKind.cash) errors['bank'] = 'Escribe el nombre del banco.';
-    setState(() => _errors
-      ..clear()
-      ..addAll(errors));
+    setState(
+      () => _errors
+        ..clear()
+        ..addAll(errors),
+    );
     if (errors.isNotEmpty || cents == null) return;
 
     final messenger = ScaffoldMessenger.of(context);
@@ -96,29 +98,33 @@ class _AccountFormState extends ConsumerState<AccountForm> {
     setState(() => _saving = true);
     try {
       if (editing == null) {
-        await actions.add(Account(
-          id: '',
-          name: _name.text.trim(),
-          kind: _kind,
-          initialCents: cents,
-          color: _color,
-          icon: _icon,
-          bank: bank,
-          initialSet: true,
-        ));
+        await actions.add(
+          Account(
+            id: '',
+            name: _name.text.trim(),
+            kind: _kind,
+            initialCents: cents,
+            color: _color,
+            icon: _icon,
+            bank: bank,
+            initialSet: true,
+          ),
+        );
       } else {
         final accounts = ref.read(accountsProvider).items;
         final movements = ref.read(movementsProvider).items;
         final initial = initialFor(cents, editing, accounts, movements, today());
-        await actions.update(editing.copyWith(
-          name: _name.text.trim(),
-          kind: _kind,
-          color: _color,
-          icon: () => _icon,
-          bank: () => bank,
-          initialCents: initial,
-          initialSet: true,
-        ));
+        await actions.update(
+          editing.copyWith(
+            name: _name.text.trim(),
+            kind: _kind,
+            color: _color,
+            icon: () => _icon,
+            bank: () => bank,
+            initialCents: initial,
+            initialSet: true,
+          ),
+        );
         if (_makeMain) await actions.setMain(editing.id);
       }
       showToast(messenger, editing == null ? 'Cuenta creada' : 'Cuenta actualizada');
@@ -176,7 +182,13 @@ class _AccountFormState extends ConsumerState<AccountForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppField(controller: _name, label: 'Nombre', hint: 'Ej. Cuenta de ahorro', error: _errors['name'], textCapitalization: TextCapitalization.sentences),
+        AppField(
+          controller: _name,
+          label: 'Nombre',
+          hint: 'Ej. Cuenta de ahorro',
+          error: _errors['name'],
+          textCapitalization: TextCapitalization.sentences,
+        ),
         const SizedBox(height: 14),
         AppSelect<AccountKind>(
           label: 'Tipo',
@@ -232,7 +244,11 @@ class _AccountFormState extends ConsumerState<AccountForm> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(inUse ? 'Esta cuenta tiene movimientos. Elige a qué cuenta pasan; no se borra ninguno.' : 'Se borrará la cuenta. No tiene movimientos.'),
+                Text(
+                  inUse
+                      ? 'Esta cuenta tiene movimientos. Elige a qué cuenta pasan; no se borra ninguno.'
+                      : 'Se borrará la cuenta. No tiene movimientos.',
+                ),
                 if (inUse) ...[
                   const SizedBox(height: 12),
                   AppSelect<String>(
@@ -244,7 +260,10 @@ class _AccountFormState extends ConsumerState<AccountForm> {
                 ],
                 if (editing.initialCents != 0) ...[
                   const SizedBox(height: 8),
-                  Text('El saldo con el que empezó (${formatMoney(editing.initialCents)}) deja de contar en el total.', style: TextStyle(fontSize: 12, color: c.muted)),
+                  Text(
+                    'El saldo con el que empezó (${formatMoney(editing.initialCents)}) deja de contar en el total.',
+                    style: TextStyle(fontSize: 12, color: c.muted),
+                  ),
                 ],
                 if (editing.main) ...[
                   const SizedBox(height: 8),
@@ -268,7 +287,11 @@ class _AccountFormState extends ConsumerState<AccountForm> {
                 onPressed: _saving || (_confirmingDelete && inUse && _moveTo == null) ? null : () => _delete(others, inUse),
               ),
             if (editing != null && !editing.main)
-              AppButton(label: editing.archived ? 'Reactivar' : 'Archivar', kind: ButtonKind.ghost, onPressed: _saving ? null : _toggleArchive),
+              AppButton(
+                label: editing.archived ? 'Reactivar' : 'Archivar',
+                kind: ButtonKind.ghost,
+                onPressed: _saving ? null : _toggleArchive,
+              ),
             AppButton(label: 'Cancelar', kind: ButtonKind.ghost, onPressed: () => Navigator.of(context).pop()),
             AppButton(label: 'Guardar', onPressed: _save, loading: _saving),
           ],
@@ -316,8 +339,8 @@ class _TransferFormState extends ConsumerState<_TransferForm> {
     final String? error = cents == null || cents <= 0
         ? 'Escribe un importe mayor que 0.'
         : _from == _to
-            ? 'Elige dos cuentas distintas.'
-            : null;
+        ? 'Elige dos cuentas distintas.'
+        : null;
     setState(() => _error = error);
     final accounts = ref.read(accountsProvider).items;
     final from = accounts.where((a) => a.id == _from).firstOrNull;
@@ -359,7 +382,10 @@ class _TransferFormState extends ConsumerState<_TransferForm> {
         const SizedBox(height: 14),
         DateField(label: 'Fecha', value: _date, onChanged: (date) => setState(() => _date = date)),
         const SizedBox(height: 10),
-        Text('No cuenta como ingreso ni como gasto: solo mueve el dinero de una cuenta a otra.', style: TextStyle(fontSize: 12, color: c.muted)),
+        Text(
+          'No cuenta como ingreso ni como gasto: solo mueve el dinero de una cuenta a otra.',
+          style: TextStyle(fontSize: 12, color: c.muted),
+        ),
         const SizedBox(height: 18),
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
