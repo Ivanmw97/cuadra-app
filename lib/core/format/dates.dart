@@ -1,6 +1,16 @@
 const _months = [
-  'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
-  'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
 ];
 const _shortMonths = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'];
 
@@ -58,4 +68,15 @@ String shortDate(String dateKey) {
 String longDate(String dateKey) {
   final date = fromDateKey(dateKey);
   return '${date.day} de ${_months[date.month - 1]} de ${date.year}';
+}
+
+const _weekdays = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+
+// Encabezado de un día en las listas: Hoy, Ayer o "Lunes 21".
+String dayLabel(String dateKey, [DateTime? now]) {
+  final todayKey = today(now);
+  if (dateKey == todayKey) return 'Hoy';
+  if (dateKey == addDays(todayKey, -1)) return 'Ayer';
+  final date = fromDateKey(dateKey);
+  return '${_weekdays[date.weekday - 1]} ${date.day}';
 }

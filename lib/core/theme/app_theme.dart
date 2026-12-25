@@ -4,14 +4,13 @@ import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
 
 // Cifras de ancho fijo para que los importes no bailen al cambiar; Space Grotesk es la fuente de títulos y números.
-TextStyle displayStyle(double size, {FontWeight weight = FontWeight.w700, Color? color, double? height}) =>
-    GoogleFonts.spaceGrotesk(
-      fontSize: size,
-      fontWeight: weight,
-      color: color,
-      height: height,
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
+TextStyle displayStyle(double size, {FontWeight weight = FontWeight.w700, Color? color, double? height}) => GoogleFonts.spaceGrotesk(
+  fontSize: size,
+  fontWeight: weight,
+  color: color,
+  height: height,
+  fontFeatures: const [FontFeature.tabularFigures()],
+);
 
 ThemeData buildTheme(Brightness brightness, AccentId accent) {
   final c = AppColors.of(brightness, accent);
@@ -36,15 +35,16 @@ ThemeData buildTheme(Brightness brightness, AccentId accent) {
   final text = GoogleFonts.interTextTheme(base.textTheme).apply(bodyColor: c.ink, displayColor: c.ink);
 
   OutlineInputBorder border(Color color, [double width = 1]) => OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: color, width: width),
-      );
+    borderRadius: BorderRadius.circular(12),
+    borderSide: BorderSide(color: color, width: width),
+  );
 
   return base.copyWith(
     extensions: [c],
     scaffoldBackgroundColor: c.bg,
     textTheme: text,
     dividerColor: c.line,
+    listTileTheme: const ListTileThemeData(minTileHeight: 60),
     appBarTheme: AppBarTheme(
       backgroundColor: c.bg,
       foregroundColor: c.ink,
@@ -57,7 +57,10 @@ ThemeData buildTheme(Brightness brightness, AccentId accent) {
       color: c.surface,
       elevation: 0,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: c.line)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: c.line),
+      ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
@@ -74,8 +77,15 @@ ThemeData buildTheme(Brightness brightness, AccentId accent) {
       backgroundColor: c.surface,
       indicatorColor: c.accentSoft,
       surfaceTintColor: Colors.transparent,
-      height: 68,
-      labelTextStyle: WidgetStatePropertyAll(text.labelSmall?.copyWith(fontWeight: FontWeight.w600)),
+      height: 64,
+      elevation: 0,
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (states) => TextStyle(
+          fontSize: 11,
+          fontWeight: states.contains(WidgetState.selected) ? FontWeight.w600 : FontWeight.w500,
+          color: states.contains(WidgetState.selected) ? c.accent : c.muted,
+        ),
+      ),
       iconTheme: WidgetStateProperty.resolveWith(
         (states) => IconThemeData(color: states.contains(WidgetState.selected) ? c.accent : c.muted),
       ),
@@ -101,8 +111,8 @@ ThemeData buildTheme(Brightness brightness, AccentId accent) {
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: c.accent,
       foregroundColor: c.onAccent,
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      elevation: 1,
+      shape: const CircleBorder(),
     ),
     checkboxTheme: CheckboxThemeData(
       fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.accent : null),

@@ -5,8 +5,23 @@ import 'theme/app_colors.dart';
 const otherBank = 'otro';
 
 const banks = [
-  'Santander', 'BBVA', 'CaixaBank', 'Banco Sabadell', 'Bankinter', 'Unicaja', 'Abanca', 'Ibercaja', 'Kutxabank',
-  'Cajasiete', 'Caja Rural', 'ING', 'Openbank', 'EVO Banco', 'Cetelem', 'Cofidis', 'Santander Consumer',
+  'Santander',
+  'BBVA',
+  'CaixaBank',
+  'Banco Sabadell',
+  'Bankinter',
+  'Unicaja',
+  'Abanca',
+  'Ibercaja',
+  'Kutxabank',
+  'Cajasiete',
+  'Caja Rural',
+  'ING',
+  'Openbank',
+  'EVO Banco',
+  'Cetelem',
+  'Cofidis',
+  'Santander Consumer',
 ];
 
 // Colores aproximados de cada banco para teñir la tarjeta de la cuenta; sin logotipos.
