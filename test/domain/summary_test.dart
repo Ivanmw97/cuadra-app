@@ -75,10 +75,7 @@ void main() {
   });
 
   test('projectedBalanceFromHistory resta lo que se gastó el mes anterior a partir de ese día', () {
-    final previous = [
-      movement(id: 'p1', cents: 50000, date: '2026-11-02'),
-      movement(id: 'p2', cents: 70000, date: '2026-11-20'),
-    ];
+    final previous = [movement(id: 'p1', cents: 50000, date: '2026-11-02'), movement(id: 'p2', cents: 70000, date: '2026-11-20')];
     expect(projectedBalanceFromHistory(100000, previous, 10), 30000);
   });
 

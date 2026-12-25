@@ -30,11 +30,13 @@ ProviderContainer containerWith(Repositories repos) {
 void main() {
   group('MovementActions', () {
     test('borrar un traspaso borra las dos mitades y restore las devuelve', () async {
-      final repos = memoryRepositories(movements: [
-        movement(id: 'out', transferId: 't', accountId: 'a1'),
-        movement(id: 'in', type: MovementType.income, transferId: 't', accountId: 'a2'),
-        movement(id: 'other'),
-      ]);
+      final repos = memoryRepositories(
+        movements: [
+          movement(id: 'out', transferId: 't', accountId: 'a1'),
+          movement(id: 'in', type: MovementType.income, transferId: 't', accountId: 'a2'),
+          movement(id: 'other'),
+        ],
+      );
       final container = containerWith(repos);
       await settle(container);
 
@@ -53,7 +55,15 @@ void main() {
       expect(actions.canRestore([movement()]), isTrue);
       expect(
         actions.canRestore([
-          const Movement(id: 'x', type: MovementType.expense, description: '', categoryId: '', amountCents: 1, date: '2026-01-01', spaceId: 's'),
+          const Movement(
+            id: 'x',
+            type: MovementType.expense,
+            description: '',
+            categoryId: '',
+            amountCents: 1,
+            date: '2026-01-01',
+            spaceId: 's',
+          ),
         ]),
         isFalse,
       );
@@ -62,7 +72,12 @@ void main() {
 
   group('AccountActions', () {
     test('setMain deja una única cuenta principal', () async {
-      final repos = memoryRepositories(accounts: [account(id: 'a', main: true), account(id: 'b')]);
+      final repos = memoryRepositories(
+        accounts: [
+          account(id: 'a', main: true),
+          account(id: 'b'),
+        ],
+      );
       final container = containerWith(repos);
       await settle(container);
 
@@ -73,8 +88,14 @@ void main() {
 
     test('borrar una cuenta pasa sus movimientos a la elegida', () async {
       final repos = memoryRepositories(
-        accounts: [account(id: 'main', main: true), account(id: 'old')],
-        movements: [movement(id: '1', accountId: 'old'), movement(id: '2')],
+        accounts: [
+          account(id: 'main', main: true),
+          account(id: 'old'),
+        ],
+        movements: [
+          movement(id: '1', accountId: 'old'),
+          movement(id: '2'),
+        ],
       );
       final container = containerWith(repos);
       await settle(container);
@@ -89,7 +110,10 @@ void main() {
 
     test('borrar la principal traspasa ese papel a la cuenta destino', () async {
       final repos = memoryRepositories(
-        accounts: [account(id: 'main', main: true), account(id: 'other')],
+        accounts: [
+          account(id: 'main', main: true),
+          account(id: 'other'),
+        ],
         movements: [movement(id: '1')],
       );
       final container = containerWith(repos);
@@ -104,7 +128,12 @@ void main() {
     });
 
     test('un traspaso crea dos movimientos con el mismo transferId', () async {
-      final repos = memoryRepositories(accounts: [account(id: 'a', main: true), account(id: 'b', name: 'Ahorro')]);
+      final repos = memoryRepositories(
+        accounts: [
+          account(id: 'a', main: true),
+          account(id: 'b', name: 'Ahorro'),
+        ],
+      );
       final container = containerWith(repos);
       await settle(container);
 
@@ -122,7 +151,9 @@ void main() {
 
   group('CategoryActions', () {
     test('ensure reutiliza la categoría si ya existe', () async {
-      final repos = memoryRepositories(categories: [category(id: 'c', name: 'Traspasos')]);
+      final repos = memoryRepositories(
+        categories: [category(id: 'c', name: 'Traspasos')],
+      );
       final container = containerWith(repos);
       await settle(container);
 
