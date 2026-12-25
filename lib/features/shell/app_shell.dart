@@ -5,7 +5,11 @@ import 'package:go_router/go_router.dart';
 import '../../core/ui/widgets.dart';
 import '../../providers/providers.dart';
 import '../onboarding/onboarding_screen.dart';
+import '../../core/ui/nav_metrics.dart';
+import 'floating_nav.dart';
+import 'new_movement_sheet.dart';
 import 'splash_screen.dart';
+import 'tab_entry.dart';
 
 class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.shell});
@@ -18,21 +22,34 @@ class AppShell extends ConsumerWidget {
     return boot.when(
       loading: () => const SplashScreen(),
       error: (error, stack) => _BootError(onRetry: () => ref.invalidate(bootstrapProvider)),
-      data: (_) => _OnboardingGate(
-        child: Scaffold(
-          body: shell,
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: shell.currentIndex,
-            onDestinationSelected: (index) => shell.goBranch(index, initialLocation: index == shell.currentIndex),
-            destinations: const [
-              NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: 'Resumen'),
-              NavigationDestination(icon: Icon(Icons.swap_horiz), label: 'Movimientos'),
-              NavigationDestination(icon: Icon(Icons.account_balance_wallet_outlined), selectedIcon: Icon(Icons.account_balance_wallet), label: 'Cuentas'),
-              NavigationDestination(icon: Icon(Icons.donut_small_outlined), selectedIcon: Icon(Icons.donut_small), label: 'Presupuestos'),
-              NavigationDestination(icon: Icon(Icons.bar_chart_outlined), selectedIcon: Icon(Icons.bar_chart), label: 'Estadísticas'),
-            ],
+      data: (_) => _OnboardingGate(child: _Frame(shell: shell)),
+    );
+  }
+}
+
+// Contenido de la pestaña, barra flotante y botón +. Las hojas y pantallas de crear o editar se abren en el navegador raíz, encima de todo.
+class _Frame extends StatelessWidget {
+  const _Frame({required this.shell});
+
+  final StatefulNavigationShell shell;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      resizeToAvoidBottomInset: false,
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: NavPresence(
+              child: TabEntry(index: shell.currentIndex, child: shell),
+            ),
           ),
-        ),
+          FloatingBar(
+            index: shell.currentIndex,
+            onSelect: (index) => shell.goBranch(index, initialLocation: index == shell.currentIndex),
+          ),
+          FloatingAddButton(onTap: () => showNewMovementSheet(context)),
+        ],
       ),
     );
   }
@@ -52,7 +69,8 @@ class _OnboardingGate extends ConsumerWidget {
     final movements = ref.watch(movementsProvider);
     final dismissed = ref.watch(onboardingDismissedProvider);
 
-    final needed = !dismissed &&
+    final needed =
+        !dismissed &&
         profile.hasValue &&
         !(profile.value?.onboarded ?? false) &&
         movements.hasValue &&
@@ -83,7 +101,11 @@ class _BootError extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const EmptyState(icon: Icons.cloud_off_outlined, title: 'No se pudo preparar tu cuenta', text: 'Revisa tu conexión e inténtalo de nuevo.'),
+              const EmptyState(
+                icon: Icons.cloud_off_outlined,
+                title: 'No se pudo preparar tu cuenta',
+                text: 'Revisa tu conexión e inténtalo de nuevo.',
+              ),
               AppButton(label: 'Reintentar', onPressed: onRetry),
             ],
           ),
