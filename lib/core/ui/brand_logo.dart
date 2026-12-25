@@ -14,10 +14,7 @@ class BrandLogo extends StatelessWidget {
     final c = context.colors;
     return CustomPaint(
       size: Size.square(size),
-      painter: _LogoPainter(
-        background: inverted ? Colors.white : c.accent,
-        stroke: inverted ? AppColors.brandDeep : c.onAccent,
-      ),
+      painter: _LogoPainter(background: inverted ? Colors.white : c.accent, stroke: inverted ? AppColors.brandDeep : c.onAccent),
     );
   }
 }

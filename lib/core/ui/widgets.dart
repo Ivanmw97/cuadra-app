@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import 'icons.dart';
+import 'motion.dart';
+import 'nav_metrics.dart';
 
 class AppCard extends StatelessWidget {
-  const AppCard({super.key, required this.child, this.padding = const EdgeInsets.all(18), this.onTap, this.color});
+  const AppCard({super.key, required this.child, this.padding = const EdgeInsets.all(20), this.onTap, this.color});
 
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -15,13 +17,22 @@ class AppCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: c.line));
-    return Material(
-      color: color ?? c.surface,
-      shape: shape,
-      clipBehavior: Clip.antiAlias,
-      child: onTap == null ? Padding(padding: padding, child: child) : InkWell(onTap: onTap, child: Padding(padding: padding, child: child)),
+    final radius = BorderRadius.circular(24);
+    final card = DecoratedBox(
+      decoration: BoxDecoration(color: color ?? c.surface, borderRadius: radius, boxShadow: c.shadow),
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: onTap == null
+            ? Padding(padding: padding, child: child)
+            : InkWell(
+                onTap: onTap,
+                child: Padding(padding: padding, child: child),
+              ),
+      ),
     );
+    return onTap == null ? card : Pressable(child: card);
   }
 }
 
@@ -36,6 +47,7 @@ class AppButton extends StatelessWidget {
     this.icon,
     this.loading = false,
     this.block = false,
+    this.height = 48,
   });
 
   final String label;
@@ -44,6 +56,7 @@ class AppButton extends StatelessWidget {
   final IconData? icon;
   final bool loading;
   final bool block;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
@@ -64,24 +77,33 @@ class AppButton extends StatelessWidget {
         else if (icon != null)
           Icon(icon, size: 18),
         if (loading || icon != null) const SizedBox(width: 8),
-        Flexible(child: Text(label, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5))),
+        Flexible(
+          child: Text(
+            label,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5),
+          ),
+        ),
       ],
     );
-    return SizedBox(
-      width: block ? double.infinity : null,
-      height: 48,
-      child: TextButton(
-        onPressed: enabled ? onPressed : null,
-        style: TextButton.styleFrom(
-          backgroundColor: bg,
-          foregroundColor: fg,
-          disabledForegroundColor: fg.withValues(alpha: 0.5),
-          disabledBackgroundColor: bg == Colors.transparent ? Colors.transparent : bg.withValues(alpha: 0.5),
-          side: side,
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    return Pressable(
+      enabled: enabled,
+      child: SizedBox(
+        width: block ? double.infinity : null,
+        height: height,
+        child: TextButton(
+          onPressed: enabled ? onPressed : null,
+          style: TextButton.styleFrom(
+            backgroundColor: bg,
+            foregroundColor: fg,
+            disabledForegroundColor: fg.withValues(alpha: 0.5),
+            disabledBackgroundColor: bg == Colors.transparent ? Colors.transparent : bg.withValues(alpha: 0.5),
+            side: side,
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            shape: const StadiumBorder(),
+          ),
+          child: child,
         ),
-        child: child,
       ),
     );
   }
@@ -152,7 +174,10 @@ class AppField extends StatelessWidget {
           ),
         ),
         if (helper != null && error == null)
-          Padding(padding: const EdgeInsets.only(top: 5), child: Text(helper!, style: TextStyle(fontSize: 12, color: c.muted))),
+          Padding(
+            padding: const EdgeInsets.only(top: 5),
+            child: Text(helper!, style: TextStyle(fontSize: 12, color: c.muted)),
+          ),
       ],
     );
   }
@@ -167,7 +192,15 @@ class AppOption<T> {
 
 // Selector que abre una hoja con las opciones: más cómodo con el pulgar que un desplegable.
 class AppSelect<T> extends StatelessWidget {
-  const AppSelect({super.key, required this.label, required this.value, required this.options, required this.onChanged, this.hideLabel = false, this.error});
+  const AppSelect({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+    this.hideLabel = false,
+    this.error,
+  });
 
   final String label;
   final T? value;
@@ -183,13 +216,13 @@ class AppSelect<T> extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (!hideLabel) ...[
-          Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
-          const SizedBox(height: 6),
-        ],
+        if (!hideLabel) ...[Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)), const SizedBox(height: 6)],
         Material(
           color: c.bg,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: error == null ? c.line : c.neg)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: error == null ? c.line : c.neg),
+          ),
           child: InkWell(
             borderRadius: BorderRadius.circular(12),
             onTap: () async {
@@ -197,6 +230,7 @@ class AppSelect<T> extends StatelessWidget {
                 context: context,
                 useSafeArea: true,
                 isScrollControlled: true,
+                useRootNavigator: true,
                 builder: (context) => _OptionsSheet<T>(title: label, options: options, value: value),
               );
               if (picked != null) onChanged(picked);
@@ -212,10 +246,25 @@ class AppSelect<T> extends StatelessWidget {
             ),
           ),
         ),
-        if (error != null) Padding(padding: const EdgeInsets.only(top: 5), child: Text(error!, style: TextStyle(fontSize: 12, color: c.neg))),
+        if (error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 5),
+            child: Text(error!, style: TextStyle(fontSize: 12, color: c.neg)),
+          ),
       ],
     );
   }
+}
+
+// Lista de opciones en hoja inferior, para chips y otros disparadores que no son un campo.
+Future<T?> showOptionsPicker<T>(BuildContext context, {required String title, required List<AppOption<T>> options, T? value}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    useSafeArea: true,
+    isScrollControlled: true,
+    useRootNavigator: true,
+    builder: (context) => _OptionsSheet<T>(title: title, options: options, value: value),
+  );
 }
 
 class _OptionsSheet<T> extends StatelessWidget {
@@ -234,7 +283,10 @@ class _OptionsSheet<T> extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(padding: const EdgeInsets.fromLTRB(20, 4, 20, 8), child: Text(title, style: displayStyle(18))),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+            child: Text(title, style: displayStyle(18)),
+          ),
           Flexible(
             child: ListView(
               shrinkWrap: true,
@@ -245,7 +297,7 @@ class _OptionsSheet<T> extends StatelessWidget {
                     trailing: option.value == value ? Icon(Icons.check, color: c.accent) : null,
                     onTap: () => Navigator.of(context).pop(option.value),
                   ),
-                const SizedBox(height: 12),
+                SizedBox(height: sheetBottomMargin(context)),
               ],
             ),
           ),
@@ -300,11 +352,11 @@ class Segmented<T> extends StatelessWidget {
 enum Tone { good, warn, bad, neutral }
 
 (Color, Color) toneColors(AppColors c, Tone tone) => switch (tone) {
-      Tone.good => (c.accentSoft, c.accent),
-      Tone.warn => (c.warnSoft, c.warn),
-      Tone.bad => (c.negSoft, c.neg),
-      Tone.neutral => (c.hover, c.muted),
-    };
+  Tone.good => (c.accentSoft, c.accent),
+  Tone.warn => (c.warnSoft, c.warn),
+  Tone.bad => (c.negSoft, c.neg),
+  Tone.neutral => (c.hover, c.muted),
+};
 
 class ToneChip extends StatelessWidget {
   const ToneChip(this.label, {super.key, this.tone = Tone.neutral});
@@ -318,7 +370,10 @@ class ToneChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99)),
-      child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg)),
+      child: Text(
+        label,
+        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg),
+      ),
     );
   }
 }
@@ -332,14 +387,21 @@ class AppProgressBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final fill = switch (tone) { Tone.warn => c.warn, Tone.bad => c.neg, _ => c.accent };
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(99),
-      child: LinearProgressIndicator(
-        value: (percent / 100).clamp(0.0, 1.0),
-        minHeight: 8,
-        backgroundColor: c.line,
-        valueColor: AlwaysStoppedAnimation(fill),
+    final fill = switch (tone) {
+      Tone.warn => c.warn,
+      Tone.bad => c.neg,
+      _ => c.accent,
+    };
+    // La barra se dibuja de izquierda a derecha al entrar.
+    return DrawIn(
+      builder: (context, progress) => ClipRRect(
+        borderRadius: BorderRadius.circular(99),
+        child: LinearProgressIndicator(
+          value: ((percent / 100) * progress).clamp(0.0, 1.0),
+          minHeight: 8,
+          backgroundColor: c.line,
+          valueColor: AlwaysStoppedAnimation(fill),
+        ),
       ),
     );
   }
@@ -353,10 +415,10 @@ class CategoryDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(color: context.colors.category(color), borderRadius: BorderRadius.circular(3)),
-      );
+    width: size,
+    height: size,
+    decoration: BoxDecoration(color: context.colors.category(color), borderRadius: BorderRadius.circular(3)),
+  );
 }
 
 class IconBadge extends StatelessWidget {
@@ -403,7 +465,11 @@ class EmptyState extends StatelessWidget {
           const SizedBox(height: 14),
           Text(title, textAlign: TextAlign.center, style: displayStyle(17)),
           const SizedBox(height: 6),
-          Text(text, textAlign: TextAlign.center, style: TextStyle(color: c.muted, fontSize: 14)),
+          Text(
+            text,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: c.muted, fontSize: 14),
+          ),
           if (action != null) ...[const SizedBox(height: 16), action!],
         ],
       ),
@@ -512,7 +578,7 @@ class FieldLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Text(text, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
-      );
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(text, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+  );
 }

@@ -4,9 +4,14 @@ import 'package:flutter/material.dart';
 
 import '../format/money.dart';
 import '../theme/app_colors.dart';
+import '../ui/motion.dart';
 
 void _paintText(Canvas canvas, String text, Offset anchor, TextStyle style, {TextAlign align = TextAlign.left}) {
-  final painter = TextPainter(text: TextSpan(text: text, style: style), textDirection: TextDirection.ltr, maxLines: 1)..layout();
+  final painter = TextPainter(
+    text: TextSpan(text: text, style: style),
+    textDirection: TextDirection.ltr,
+    maxLines: 1,
+  )..layout();
   final dx = switch (align) {
     TextAlign.right => anchor.dx - painter.width,
     TextAlign.center => anchor.dx - painter.width / 2,
@@ -89,7 +94,13 @@ class _SeriesPainter extends CustomPainter {
       for (var i = 0; i < 4; i++) {
         final value = lo + (hi - lo) * i / 3;
         final py = y(value);
-        canvas.drawLine(Offset(chart.left, py), Offset(chart.right, py), Paint()..color = grid..strokeWidth = 1);
+        canvas.drawLine(
+          Offset(chart.left, py),
+          Offset(chart.right, py),
+          Paint()
+            ..color = grid
+            ..strokeWidth = 1,
+        );
         _paintText(canvas, formatCompact(value), Offset(chart.left - 6, py), style, align: TextAlign.right);
       }
       _paintText(canvas, '1', Offset(chart.left, size.height - 8), style);
@@ -174,7 +185,10 @@ class DonutChart extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                FittedBox(fit: BoxFit.scaleDown, child: Text(centerValue, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(centerValue, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                ),
                 Text(centerLabel, style: TextStyle(fontSize: 12, color: c.muted)),
               ],
             ),
@@ -197,7 +211,16 @@ class _DonutPainter extends CustomPainter {
     final rect = Offset.zero & size;
     final arc = rect.deflate(stroke / 2);
     final total = slices.fold<double>(0, (sum, s) => sum + s.value);
-    canvas.drawArc(arc, 0, math.pi * 2, false, Paint()..color = track..style = PaintingStyle.stroke..strokeWidth = stroke);
+    canvas.drawArc(
+      arc,
+      0,
+      math.pi * 2,
+      false,
+      Paint()
+        ..color = track
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke,
+    );
     if (total <= 0) return;
 
     final gap = slices.length > 1 ? 0.03 : 0.0;
@@ -276,7 +299,13 @@ class _BarsPainter extends CustomPainter {
     for (var i = 0; i < 4; i++) {
       final value = top * i / 3;
       final py = chart.bottom - value / top * chart.height;
-      canvas.drawLine(Offset(chart.left, py), Offset(chart.right, py), Paint()..color = grid..strokeWidth = 1);
+      canvas.drawLine(
+        Offset(chart.left, py),
+        Offset(chart.right, py),
+        Paint()
+          ..color = grid
+          ..strokeWidth = 1,
+      );
       _paintText(canvas, formatCompact(value), Offset(chart.left - 6, py), style, align: TextAlign.right);
     }
 
@@ -294,11 +323,65 @@ class _BarsPainter extends CustomPainter {
     if (value <= 0) return;
     final h = value / top * chart.height;
     canvas.drawRRect(
-      RRect.fromRectAndCorners(Rect.fromLTWH(left, chart.bottom - h, width, h), topLeft: const Radius.circular(4), topRight: const Radius.circular(4)),
+      RRect.fromRectAndCorners(
+        Rect.fromLTWH(left, chart.bottom - h, width, h),
+        topLeft: const Radius.circular(4),
+        topRight: const Radius.circular(4),
+      ),
       Paint()..color = color,
     );
   }
 
   @override
   bool shouldRepaint(_BarsPainter old) => old.groups != groups || old.firstColor != firstColor || old.grid != grid;
+}
+
+// Anillo de progreso que se dibuja en sentido horario; `child` va centrado dentro.
+class ProgressRing extends StatelessWidget {
+  const ProgressRing({super.key, required this.percent, required this.color, this.size = 150, this.stroke = 14, this.child});
+
+  final double percent;
+  final Color color;
+  final double size;
+  final double stroke;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return DrawIn(
+      builder: (context, progress) => SizedBox(
+        width: size,
+        height: size,
+        child: CustomPaint(
+          painter: _RingPainter(fraction: (percent / 100).clamp(0.0, 1.0) * progress, color: color, track: c.line, stroke: stroke),
+          child: Center(child: child),
+        ),
+      ),
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  _RingPainter({required this.fraction, required this.color, required this.track, required this.stroke});
+
+  final double fraction;
+  final Color color;
+  final Color track;
+  final double stroke;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final arc = rect.deflate(stroke / 2);
+    final base = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(arc, 0, math.pi * 2, false, base..color = track);
+    if (fraction > 0) canvas.drawArc(arc, -math.pi / 2, math.pi * 2 * fraction, false, base..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) => old.fraction != fraction || old.color != color || old.track != track || old.stroke != stroke;
 }
