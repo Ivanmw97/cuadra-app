@@ -58,7 +58,7 @@ void main() {
     expect(find.text('42,1 €'), findsOneWidget);
   });
 
-  testWidgets('sin descripción no guarda y abre Detalles con el error', (tester) async {
+  testWidgets('sin descripción no guarda y muestra el error bajo el campo', (tester) async {
     final movements = await pumpForm(tester);
     await typeAmount(tester, '5');
     await tester.tap(find.text('Guardar gasto'));
@@ -70,8 +70,6 @@ void main() {
   testWidgets('guarda un gasto con importe, categoría y descripción', (tester) async {
     final movements = await pumpForm(tester);
     await typeAmount(tester, '12,5');
-    await tester.tap(find.text('Detalles'));
-    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Compra');
     await tester.tap(find.text('Guardar gasto'));
     await tester.pumpAndSettle();

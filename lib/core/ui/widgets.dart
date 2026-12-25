@@ -128,9 +128,11 @@ class AppField extends StatelessWidget {
     this.enabled = true,
     this.autofocus = false,
     this.textCapitalization = TextCapitalization.none,
+    this.focusNode,
   });
 
   final TextEditingController controller;
+  final FocusNode? focusNode;
   final String label;
   final String? hint;
   final String? helper;
@@ -157,6 +159,7 @@ class AppField extends StatelessWidget {
         const SizedBox(height: 6),
         TextField(
           controller: controller,
+          focusNode: focusNode,
           enabled: enabled,
           autofocus: autofocus,
           obscureText: obscure,

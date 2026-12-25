@@ -48,7 +48,7 @@ class _Frame extends StatelessWidget {
             index: shell.currentIndex,
             onSelect: (index) => shell.goBranch(index, initialLocation: index == shell.currentIndex),
           ),
-          FloatingAddButton(onTap: () => showNewMovementSheet(context)),
+          FloatingAddButton(onTap: () => showMovementSheet(context)),
         ],
       ),
     );

@@ -16,14 +16,9 @@ import '../../providers/providers.dart';
 import '../shell/new_movement_sheet.dart';
 import '../../providers/highlight.dart';
 
-// Un movimiento nuevo abre su hoja a pantalla casi completa; editar uno existente, la hoja de formularios.
+// Nuevo y edición comparten la misma hoja, a pantalla casi completa.
 Future<void> showMovementForm(BuildContext context, {Movement? editing, MovementType initialType = MovementType.expense}) {
-  if (editing == null) return showNewMovementSheet(context, initialType: initialType);
-  return showAppSheet<void>(
-    context,
-    title: 'Editar movimiento',
-    builder: (context) => MovementForm(editing: editing, initialType: initialType),
-  );
+  return showMovementSheet(context, editing: editing, initialType: initialType);
 }
 
 class MovementForm extends ConsumerStatefulWidget {
@@ -33,6 +28,7 @@ class MovementForm extends ConsumerStatefulWidget {
     this.initialType = MovementType.expense,
     this.onDone,
     this.fillHeight = false,
+    this.expandKeypad = true,
     this.bottomReserve = 12,
   });
 
@@ -42,6 +38,8 @@ class MovementForm extends ConsumerStatefulWidget {
   final VoidCallback? onDone;
   // Ocupa todo el alto disponible (hoja del shell) en vez de crecer con su contenido.
   final bool fillHeight;
+  // El teclado numérico reparte el alto que sobra (alta); si no, tiene su tamaño y el cuerpo se desplaza (edición).
+  final bool expandKeypad;
   // Hueco inferior bajo Guardar, para la X del botón +.
   final double bottomReserve;
 
@@ -52,12 +50,12 @@ class MovementForm extends ConsumerStatefulWidget {
 class _MovementFormState extends ConsumerState<MovementForm> {
   final _amount = TextEditingController();
   final _description = TextEditingController();
+  final _descriptionFocus = FocusNode();
 
   // `null` es el traspaso, que solo existe al crear.
   late MovementType? _type = widget.editing?.type ?? widget.initialType;
   String? _transferFrom;
   String? _transferTo;
-  bool _detailsOpen = false;
   late String _date = widget.editing?.date ?? today();
   String? _categoryId;
   String? _accountId;
@@ -85,6 +83,7 @@ class _MovementFormState extends ConsumerState<MovementForm> {
   void dispose() {
     _amount.dispose();
     _description.dispose();
+    _descriptionFocus.dispose();
     super.dispose();
   }
 
@@ -111,7 +110,10 @@ class _MovementFormState extends ConsumerState<MovementForm> {
         ..clear()
         ..addAll(errors),
     );
-    if (errors.isNotEmpty || cents == null || categoryId == null) return;
+    if (errors.isNotEmpty || cents == null || categoryId == null) {
+      if (errors.containsKey('description')) _descriptionFocus.requestFocus();
+      return;
+    }
 
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
@@ -293,6 +295,7 @@ class _MovementFormState extends ConsumerState<MovementForm> {
         )
       else ...[
         _TypePill(
+          height: shortScreen ? 40 : 44,
           value: _type,
           options: [
             (MovementType.expense, 'Gasto'),
@@ -308,7 +311,7 @@ class _MovementFormState extends ConsumerState<MovementForm> {
             child: Text(
               '$amountText €',
               style: displayStyle(
-                shortScreen ? 40 : 56,
+                shortScreen ? 34 : 56,
                 weight: FontWeight.w600,
                 color: _amount.text.isEmpty ? c.muted : c.ink,
               ).copyWith(letterSpacing: -2),
@@ -319,7 +322,19 @@ class _MovementFormState extends ConsumerState<MovementForm> {
           Center(
             child: Text(_errors['amount']!, style: TextStyle(fontSize: 12.5, color: c.neg)),
           ),
-        const SizedBox(height: 8),
+        if (!isTransfer) ...[
+          SizedBox(height: shortScreen ? 6 : 10),
+          AppField(
+            controller: _description,
+            focusNode: _descriptionFocus,
+            label: 'Descripción',
+            hint: 'Ej. Compra semanal',
+            error: _errors['description'],
+            textCapitalization: TextCapitalization.sentences,
+            textInputAction: TextInputAction.done,
+          ),
+        ],
+        SizedBox(height: shortScreen ? 6 : 10),
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Row(
@@ -397,15 +412,6 @@ class _MovementFormState extends ConsumerState<MovementForm> {
           Center(
             child: Text(_errors['transfer']!, style: TextStyle(fontSize: 12.5, color: c.neg)),
           ),
-        if (!isTransfer) ...[
-          const SizedBox(height: 4),
-          _Details(
-            controller: _description,
-            error: _errors['description'],
-            expanded: _detailsOpen || _errors['description'] != null,
-            onToggle: () => setState(() => _detailsOpen = !_detailsOpen),
-          ),
-        ],
       ],
     ];
     final footer = <Widget>[
@@ -422,7 +428,7 @@ class _MovementFormState extends ConsumerState<MovementForm> {
         AppButton(
           label: saveLabel,
           icon: Icons.check_rounded,
-          height: shortScreen ? 52 : 56,
+          height: shortScreen ? 48 : 56,
           block: true,
           loading: _saving,
           onPressed: isTransfer ? _submitTransfer : _submit,
@@ -459,22 +465,27 @@ class _MovementFormState extends ConsumerState<MovementForm> {
 
     // En la hoja del shell todo debe caber sin scroll: el teclado numérico reparte el alto que sobra y Guardar queda fijo abajo.
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
-    final footerPadding = EdgeInsets.only(top: 12, bottom: keyboardOpen ? 12 : widget.bottomReserve);
+    final footerPadding = EdgeInsets.only(top: shortScreen ? 8 : 12, bottom: keyboardOpen ? 12 : widget.bottomReserve);
     return LayoutBuilder(
       builder: (context, box) {
         final compact = box.maxHeight < 520;
-        final form = Column(
-          mainAxisSize: keyboardOpen ? MainAxisSize.min : MainAxisSize.max,
+        final scrolls = keyboardOpen || !widget.expandKeypad;
+        final body = Column(
+          mainAxisSize: scrolls ? MainAxisSize.min : MainAxisSize.max,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ...upper,
-            if (hasKeypad && !keyboardOpen) ...[SizedBox(height: compact ? 6 : 10), Expanded(child: _Keypad(onKey: _key, expand: true))],
+            if (hasKeypad && !keyboardOpen) ...[
+              SizedBox(height: compact ? 6 : 10),
+              if (scrolls) _Keypad(onKey: _key) else Expanded(child: _Keypad(onKey: _key, expand: true)),
+            ],
           ],
         );
+        // El cuerpo se desplaza si hace falta; Guardar queda fijo abajo.
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(child: keyboardOpen ? SingleChildScrollView(child: form) : form),
+            Expanded(child: scrolls ? SingleChildScrollView(child: body) : body),
             Padding(
               padding: footerPadding,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: footer),
@@ -488,8 +499,9 @@ class _MovementFormState extends ConsumerState<MovementForm> {
 
 // Selector Gasto / Ingreso / Traspaso del lienzo; `null` es el traspaso.
 class _TypePill extends StatelessWidget {
-  const _TypePill({required this.value, required this.options, required this.onChanged});
+  const _TypePill({required this.value, required this.options, required this.onChanged, this.height = 44});
 
+  final double height;
   final MovementType? value;
   final List<(MovementType?, String)> options;
   final ValueChanged<MovementType?> onChanged;
@@ -498,7 +510,7 @@ class _TypePill extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Container(
-      height: 44,
+      height: height,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(color: c.line, borderRadius: BorderRadius.circular(22)),
       child: Row(
@@ -567,69 +579,6 @@ class _Chip extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-// Campos que el lienzo no muestra (la descripción) quedan plegados; con un error se abren solos.
-class _Details extends StatelessWidget {
-  const _Details({required this.controller, required this.error, required this.expanded, required this.onToggle});
-
-  final TextEditingController controller;
-  final String? error;
-  final bool expanded;
-  final VoidCallback onToggle;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Pressable(
-          child: InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: onToggle,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 44),
-              child: Row(
-                children: [
-                  const Text('Detalles', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: ListenableBuilder(
-                      listenable: controller,
-                      builder: (context, _) => Text(
-                        expanded ? '' : controller.text.trim(),
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 13, color: c.muted),
-                      ),
-                    ),
-                  ),
-                  Icon(expanded ? Icons.expand_less : Icons.expand_more, color: c.muted),
-                ],
-              ),
-            ),
-          ),
-        ),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOut,
-          alignment: Alignment.topCenter,
-          child: expanded
-              ? Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: AppField(
-                    controller: controller,
-                    label: 'Descripción',
-                    hint: 'Ej. Compra semanal',
-                    error: error,
-                    textCapitalization: TextCapitalization.sentences,
-                  ),
-                )
-              : const SizedBox(width: double.infinity),
-        ),
-      ],
     );
   }
 }
