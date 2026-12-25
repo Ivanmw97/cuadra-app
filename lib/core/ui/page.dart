@@ -222,7 +222,8 @@ class BottomFade extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Solo hay fundido si hay barra flotante debajo: sin ella (o con una barra propia de la pantalla) sería una franja suelta sobre el contenido.
-    if (!enabled || !NavPresence.of(context)) return child;
+    // Con el teclado abierto la pantalla se acorta y el fundido caería en mitad del contenido: solo se pinta con la barra a la vista.
+    if (!enabled || !NavPresence.of(context) || MediaQuery.viewInsetsOf(context).bottom > 0) return child;
     final bg = Theme.of(context).scaffoldBackgroundColor;
     return Stack(
       children: [

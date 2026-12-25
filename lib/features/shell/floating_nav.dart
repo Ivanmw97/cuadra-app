@@ -41,52 +41,57 @@ String _svg(String paths, Color color, {double stroke = 2.2}) {
 
 // Píldora oscura con cuatro destinos y degradado de fundido por debajo. El botón + va aparte para poder quedar por encima de la hoja.
 class FloatingBar extends StatelessWidget {
-  const FloatingBar({super.key, required this.index, required this.onSelect});
+  const FloatingBar({super.key, required this.index, required this.onSelect, this.hidden = false});
 
   final int index;
   final ValueChanged<int> onSelect;
+  final bool hidden;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final bottom = navBottom(context);
-    return Stack(
-      children: [
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          height: 140 + bottom,
-          child: IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [c.bg.withValues(alpha: 0), c.bg],
-                  stops: const [0, 0.62],
+    return _Hideable(
+      hidden: hidden,
+      child: Stack(
+        children: [
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 140 + bottom,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [c.bg.withValues(alpha: 0), c.bg],
+                    stops: const [0, 0.62],
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-        Positioned(
-          left: _navInset,
-          right: _navInset,
-          bottom: bottom,
-          height: _navHeight,
-          child: _Bar(index: index, onSelect: onSelect),
-        ),
-      ],
+          Positioned(
+            left: _navInset,
+            right: _navInset,
+            bottom: bottom,
+            height: _navHeight,
+            child: _Bar(index: index, onSelect: onSelect),
+          ),
+        ],
+      ),
     );
   }
 }
 
 // Fijo en el centro, 28 px por encima del borde de la barra.
 class FloatingAddButton extends StatelessWidget {
-  const FloatingAddButton({super.key, required this.onTap});
+  const FloatingAddButton({super.key, required this.onTap, this.hidden = false});
 
   final VoidCallback onTap;
+  final bool hidden;
 
   @override
   Widget build(BuildContext context) {
@@ -94,7 +99,10 @@ class FloatingAddButton extends StatelessWidget {
       left: 0,
       right: 0,
       bottom: navBottom(context) + 28,
-      child: Center(child: _AddButton(onTap: onTap)),
+      child: _Hideable(
+        hidden: hidden,
+        child: Center(child: _AddButton(onTap: onTap)),
+      ),
     );
   }
 }
@@ -218,6 +226,31 @@ class _AddButton extends StatelessWidget {
             ),
             child: Icon(Icons.add_rounded, size: 30, color: c.navOnAccent),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+// La barra baja y se desvanece en 200 ms al apartarse (búsqueda activa), y no se puede pulsar mientras tanto.
+class _Hideable extends StatelessWidget {
+  const _Hideable({required this.hidden, required this.child});
+
+  final bool hidden;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = motionOff(context) ? Duration.zero : const Duration(milliseconds: 200);
+    return IgnorePointer(
+      ignoring: hidden,
+      child: ExcludeSemantics(
+        excluding: hidden,
+        child: AnimatedSlide(
+          offset: hidden ? const Offset(0, 0.4) : Offset.zero,
+          duration: duration,
+          curve: Curves.easeOut,
+          child: AnimatedOpacity(opacity: hidden ? 0 : 1, duration: duration, child: child),
         ),
       ),
     );

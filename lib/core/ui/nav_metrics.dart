@@ -11,14 +11,17 @@ const navPlusRise = 28.0;
 const navPlusSize = 64.0;
 
 // El shell avisa a todo lo que pinta debajo de que la barra flotante está encima. Las pantallas que se abren en el navegador raíz
-// (por ejemplo editar el perfil) quedan fuera de él: no hay barra que esquivar.
+// (por ejemplo editar el perfil) quedan fuera de él: no hay barra que esquivar. Con `visible` falso la barra existe pero está
+// apartada (durante la búsqueda), así que tampoco hay nada que esquivar.
 class NavPresence extends InheritedWidget {
-  const NavPresence({super.key, required super.child});
+  const NavPresence({super.key, required super.child, this.visible = true});
 
-  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<NavPresence>() != null;
+  final bool visible;
+
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<NavPresence>()?.visible ?? false;
 
   @override
-  bool updateShouldNotify(NavPresence oldWidget) => false;
+  bool updateShouldNotify(NavPresence oldWidget) => oldWidget.visible != visible;
 }
 
 // Único margen inferior de la app para contenido con scroll: con barra flotante, su alto + el área segura + 24 dp (el botón +, que

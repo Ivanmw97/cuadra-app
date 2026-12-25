@@ -17,13 +17,14 @@ const navKeys = [Key('nav-bar'), Key('nav-tab-0'), Key('nav-tab-1'), Key('nav-ta
 
 // La aplicación entera, con sesión y datos de demostración: su router y su shell reales, para que lo que se abre dentro o fuera del shell
 // se comporte como en el móvil.
-Future<void> pumpApp(WidgetTester tester, Phone phone) async {
+Future<void> pumpApp(WidgetTester tester, Phone phone, {bool dark = false}) async {
   SharedPreferences.setMockInitialValues({});
   tester.view.physicalSize = Size(phone.width, phone.height);
   tester.view.devicePixelRatio = 1;
   tester.view.padding = const FakeViewPadding(top: 34, bottom: 48);
   tester.view.viewPadding = const FakeViewPadding(top: 34, bottom: 48);
   tester.platformDispatcher.textScaleFactorTestValue = phone.scale;
+  tester.platformDispatcher.platformBrightnessTestValue = dark ? Brightness.dark : Brightness.light;
   tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
   addTearDown(() {
     tester.view.reset();

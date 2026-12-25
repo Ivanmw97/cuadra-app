@@ -12,6 +12,7 @@ import '../../domain/models/account.dart';
 import '../../domain/models/category.dart';
 import '../../domain/models/movement.dart';
 import '../../providers/highlight.dart';
+import 'movement_search.dart';
 
 class MovementTile extends ConsumerStatefulWidget {
   const MovementTile({
@@ -23,6 +24,7 @@ class MovementTile extends ConsumerStatefulWidget {
     this.showAccount = true,
     this.showSpaceTag = true,
     this.showDay = false,
+    this.highlight = '',
   });
 
   final Movement movement;
@@ -34,6 +36,8 @@ class MovementTile extends ConsumerStatefulWidget {
   final bool showSpaceTag;
   // Sin cabecera de día, el día va al principio de la línea de detalle.
   final bool showDay;
+  // Texto buscado: se resalta donde coincide con el detalle.
+  final String highlight;
 
   @override
   ConsumerState<MovementTile> createState() => _MovementTileState();
@@ -103,11 +107,7 @@ class _MovementTileState extends ConsumerState<MovementTile> {
                     Row(
                       children: [
                         Flexible(
-                          child: Text(
-                            movement.description,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14, height: 1.3),
-                          ),
+                          child: _Description(text: movement.description, highlight: widget.highlight),
                         ),
                         if (movement.transferId != null) ...[const SizedBox(width: 8), const ToneChip('Traspaso')],
                         if (movement.spaceId != null) ...[const SizedBox(width: 8), const ToneChip('Espacio')],
@@ -150,6 +150,7 @@ class MovementGroups extends StatelessWidget {
     this.showAccount = true,
     this.showSpaceTag = true,
     this.inlineDay = false,
+    this.highlight = '',
   });
 
   final List<Movement> movements;
@@ -160,6 +161,7 @@ class MovementGroups extends StatelessWidget {
   final bool showSpaceTag;
   // Lista corta sin cabeceras de día (Resumen): cada fila lleva su día en la línea de detalle.
   final bool inlineDay;
+  final String highlight;
 
   @override
   Widget build(BuildContext context) {
@@ -176,6 +178,7 @@ class MovementGroups extends StatelessWidget {
               showAccount: showAccount,
               showSpaceTag: showSpaceTag,
               showDay: true,
+              highlight: highlight,
             ),
         ],
       );
@@ -222,9 +225,40 @@ class MovementGroups extends StatelessWidget {
               onTap: () => onTap(m),
               showAccount: showAccount,
               showSpaceTag: showSpaceTag,
+              highlight: highlight,
             ),
         ],
       ],
+    );
+  }
+}
+
+// Detalle de la fila; con una búsqueda, la parte que coincide va resaltada.
+class _Description extends StatelessWidget {
+  const _Description({required this.text, required this.highlight});
+
+  final String text;
+  final String highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    const style = TextStyle(fontWeight: FontWeight.w500, fontSize: 14, height: 1.3);
+    final match = matchInDescription(text, highlight);
+    if (match == null) return Text(text, overflow: TextOverflow.ellipsis, style: style);
+    final c = context.colors;
+    return Text.rich(
+      TextSpan(
+        style: style.copyWith(color: c.ink),
+        children: [
+          TextSpan(text: text.substring(0, match.start)),
+          TextSpan(
+            text: text.substring(match.start, match.end),
+            style: TextStyle(backgroundColor: c.accentSoft, color: c.accent, fontWeight: FontWeight.w700),
+          ),
+          TextSpan(text: text.substring(match.end)),
+        ],
+      ),
+      overflow: TextOverflow.ellipsis,
     );
   }
 }

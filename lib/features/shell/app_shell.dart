@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/ui/widgets.dart';
 import '../../providers/providers.dart';
+import '../../providers/search_state.dart';
 import '../onboarding/onboarding_screen.dart';
 import '../../core/ui/nav_metrics.dart';
 import 'floating_nav.dart';
@@ -28,27 +29,31 @@ class AppShell extends ConsumerWidget {
 }
 
 // Contenido de la pestaña, barra flotante y botón +. Las hojas y pantallas de crear o editar se abren en el navegador raíz, encima de todo.
-class _Frame extends StatelessWidget {
+class _Frame extends ConsumerWidget {
   const _Frame({required this.shell});
 
   final StatefulNavigationShell shell;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // La barra se aparta mientras se busca en Movimientos (sin ruta propia a la que taparla).
+    final searching = ref.watch(movementSearchActiveProvider);
     return Scaffold(
       resizeToAvoidBottomInset: false,
       body: Stack(
         children: [
           Positioned.fill(
             child: NavPresence(
+              visible: !searching,
               child: TabEntry(index: shell.currentIndex, child: shell),
             ),
           ),
           FloatingBar(
             index: shell.currentIndex,
             onSelect: (index) => shell.goBranch(index, initialLocation: index == shell.currentIndex),
+            hidden: searching,
           ),
-          FloatingAddButton(onTap: () => showMovementSheet(context)),
+          FloatingAddButton(onTap: () => showMovementSheet(context), hidden: searching),
         ],
       ),
     );
