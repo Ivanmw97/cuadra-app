@@ -6,25 +6,44 @@ import '../../core/format/dates.dart';
 import '../../core/format/money.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/ui/icons.dart';
+import '../../core/ui/motion.dart';
 import '../../core/ui/overlays.dart';
 import '../../core/ui/widgets.dart';
 import '../../domain/models/movement.dart';
 import '../../providers/actions.dart';
 import '../../providers/providers.dart';
+import '../shell/new_movement_sheet.dart';
+import '../../providers/highlight.dart';
 
+// Un movimiento nuevo abre su hoja a pantalla casi completa; editar uno existente, la hoja de formularios.
 Future<void> showMovementForm(BuildContext context, {Movement? editing, MovementType initialType = MovementType.expense}) {
+  if (editing == null) return showNewMovementSheet(context, initialType: initialType);
   return showAppSheet<void>(
     context,
-    title: editing == null ? 'Nuevo movimiento' : 'Editar movimiento',
+    title: 'Editar movimiento',
     builder: (context) => MovementForm(editing: editing, initialType: initialType),
   );
 }
 
 class MovementForm extends ConsumerStatefulWidget {
-  const MovementForm({super.key, this.editing, this.initialType = MovementType.expense});
+  const MovementForm({
+    super.key,
+    this.editing,
+    this.initialType = MovementType.expense,
+    this.onDone,
+    this.fillHeight = false,
+    this.bottomReserve = 12,
+  });
 
   final Movement? editing;
   final MovementType initialType;
+  // Si se da, cierra la hoja del shell en vez de hacer pop de la ruta.
+  final VoidCallback? onDone;
+  // Ocupa todo el alto disponible (hoja del shell) en vez de crecer con su contenido.
+  final bool fillHeight;
+  // Hueco inferior bajo Guardar, para la X del botón +.
+  final double bottomReserve;
 
   @override
   ConsumerState<MovementForm> createState() => _MovementFormState();
@@ -34,7 +53,11 @@ class _MovementFormState extends ConsumerState<MovementForm> {
   final _amount = TextEditingController();
   final _description = TextEditingController();
 
-  late MovementType _type = widget.editing?.type ?? widget.initialType;
+  // `null` es el traspaso, que solo existe al crear.
+  late MovementType? _type = widget.editing?.type ?? widget.initialType;
+  String? _transferFrom;
+  String? _transferTo;
+  bool _detailsOpen = false;
   late String _date = widget.editing?.date ?? today();
   String? _categoryId;
   String? _accountId;
@@ -43,6 +66,8 @@ class _MovementFormState extends ConsumerState<MovementForm> {
   final _errors = <String, String>{};
 
   Movement? get _editing => widget.editing;
+
+  void _close(NavigatorState navigator) => widget.onDone != null ? widget.onDone!() : navigator.pop();
 
   @override
   void initState() {
@@ -81,9 +106,11 @@ class _MovementFormState extends ConsumerState<MovementForm> {
     if (cents == null || cents <= 0) errors['amount'] = 'Escribe un importe mayor que 0.';
     if (_description.text.trim().isEmpty) errors['description'] = 'Añade una descripción.';
     if (categoryId == null) errors['category'] = 'Crea una categoría en Ajustes primero.';
-    setState(() => _errors
-      ..clear()
-      ..addAll(errors));
+    setState(
+      () => _errors
+        ..clear()
+        ..addAll(errors),
+    );
     if (errors.isNotEmpty || cents == null || categoryId == null) return;
 
     final messenger = ScaffoldMessenger.of(context);
@@ -97,33 +124,48 @@ class _MovementFormState extends ConsumerState<MovementForm> {
     setState(() => _saving = true);
     try {
       final editing = _editing;
+      Movement? created;
       if (editing == null) {
-        await actions.add(Movement(
-          id: '',
-          type: _type,
-          description: _description.text.trim(),
-          categoryId: categoryId,
-          amountCents: cents,
-          date: _date,
-          accountId: accountId,
-        ));
+        created = await actions.add(
+          Movement(
+            id: '',
+            type: _type!,
+            description: _description.text.trim(),
+            categoryId: categoryId,
+            amountCents: cents,
+            date: _date,
+            accountId: accountId,
+          ),
+        );
       } else {
-        await actions.update(editing.copyWith(
-          type: _type,
-          description: _description.text.trim(),
-          categoryId: categoryId,
-          amountCents: cents,
-          date: _date,
-          accountId: editing.cardId != null ? () => editing.accountId : () => accountId,
-        ));
+        await actions.update(
+          editing.copyWith(
+            type: _type!,
+            description: _description.text.trim(),
+            categoryId: categoryId,
+            amountCents: cents,
+            date: _date,
+            accountId: editing.cardId != null ? () => editing.accountId : () => accountId,
+          ),
+        );
       }
       if (selected != null) await ref.read(lastAccountProvider.notifier).remember(selected);
-      showToast(messenger, editing == null ? 'Movimiento añadido' : 'Movimiento guardado');
-      navigator.pop();
+      if (created != null) {
+        ref.read(highlightedMovementProvider.notifier).highlight(created.id);
+        final name = categories.where((c) => c.id == categoryId).firstOrNull?.name;
+        showToast(
+          messenger,
+          '${_type == MovementType.income ? 'Ingreso' : 'Gasto'} de ${formatMoney(cents)}${name == null ? '' : ' en $name'}',
+          duration: const Duration(seconds: 2),
+        );
+      } else {
+        showToast(messenger, 'Movimiento guardado', duration: const Duration(seconds: 2));
+      }
+      _close(navigator);
     } catch (error) {
-      showToast(messenger, errorMessage(error));
-      if (mounted) setState(() => _saving = false);
+      if (mounted) setState(() => _errors['save'] = errorMessage(error));
     }
+    if (mounted) setState(() => _saving = false);
   }
 
   Future<void> _delete() async {
@@ -143,7 +185,62 @@ class _MovementFormState extends ConsumerState<MovementForm> {
       actionLabel: actions.canRestore(removed) ? 'Deshacer' : null,
       onAction: actions.canRestore(removed) ? () => actions.restore(removed) : null,
     );
-    navigator.pop();
+    _close(navigator);
+  }
+
+  void _key(String key) {
+    final text = _amount.text;
+    final comma = text.indexOf(',');
+    if (key == '⌫') {
+      if (text.isNotEmpty) _amount.text = text.substring(0, text.length - 1);
+    } else if (key == ',') {
+      if (comma < 0) _amount.text = text.isEmpty ? '0,' : '$text,';
+    } else if (comma >= 0 ? text.length - comma <= 2 : text.length < 9) {
+      _amount.text = text == '0' ? key : '$text$key';
+    }
+    setState(() => _errors.remove('amount'));
+  }
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: fromDateKey(_date),
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (picked != null) setState(() => _date = toDateKey(picked));
+  }
+
+  Future<void> _submitTransfer() async {
+    final cents = parseMoney(_amount.text);
+    final accounts = ref.read(accountsProvider).items.where((a) => !a.archived).toList();
+    final from = accounts.where((a) => a.id == (_transferFrom ?? _resolvedAccount())).firstOrNull;
+    final to = accounts.where((a) => a.id == _transferTo).firstOrNull ?? accounts.where((a) => a.id != from?.id).firstOrNull;
+    final errors = <String, String>{};
+    if (cents == null || cents <= 0) errors['amount'] = 'Escribe un importe mayor que 0.';
+    if (from == null || to == null || from.id == to.id) errors['transfer'] = 'Elige dos cuentas distintas.';
+    setState(
+      () => _errors
+        ..clear()
+        ..addAll(errors),
+    );
+    if (errors.isNotEmpty || cents == null || from == null || to == null) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    setState(() => _saving = true);
+    try {
+      final done = await ref.read(accountActionsProvider).transfer(from: from, to: to, cents: cents, date: _date);
+      if (done) {
+        showToast(messenger, 'Traspaso de ${formatMoney(cents)}', duration: const Duration(seconds: 2));
+        _close(navigator);
+      } else {
+        setState(() => _errors['save'] = 'No se pudo hacer el traspaso.');
+      }
+    } catch (error) {
+      if (mounted) setState(() => _errors['save'] = errorMessage(error));
+    }
+    if (mounted) setState(() => _saving = false);
   }
 
   @override
@@ -151,16 +248,24 @@ class _MovementFormState extends ConsumerState<MovementForm> {
     final c = context.colors;
     final editing = _editing;
     final linked = editing?.isLinked ?? false;
-    final categories = ref.watch(categoriesProvider).items.where((cat) => cat.type == _type).toList();
-    final categoryId = categories.any((cat) => cat.id == _categoryId) ? _categoryId : categories.firstOrNull?.id;
+    final isTransfer = _type == null;
+    final type = _type ?? MovementType.expense;
+    final categories = ref.watch(categoriesProvider).items.where((cat) => cat.type == type).toList();
+    final category = categories.where((cat) => cat.id == _categoryId).firstOrNull ?? categories.firstOrNull;
     final accounts = ref.watch(accountsProvider).items;
     final selectable = accounts.where((a) => !a.archived || a.id == _accountId).toList();
     final showAccount = selectable.length > 1 && editing?.cardId == null && !linked;
-    final account = _resolvedAccount();
+    final account = selectable.where((a) => a.id == _resolvedAccount()).firstOrNull;
+    final active = accounts.where((a) => !a.archived).toList();
+    final transferFrom = active.where((a) => a.id == (_transferFrom ?? _resolvedAccount())).firstOrNull ?? active.firstOrNull;
+    final transferTo =
+        active.where((a) => a.id == _transferTo && a.id != transferFrom?.id).firstOrNull ??
+        active.where((a) => a.id != transferFrom?.id).firstOrNull;
 
     String? note;
     if (editing?.transferId != null) {
-      note = 'Este movimiento es un traspaso y existe en dos cuentas. Para cambiarlo, bórralo y créalo de nuevo; se borran los dos a la vez.';
+      note =
+          'Este movimiento es un traspaso y existe en dos cuentas. Para cambiarlo, bórralo y créalo de nuevo; se borran los dos a la vez.';
     } else if (editing?.loanOf != null) {
       note = 'Este movimiento es el dinero de un préstamo al entrar en tu cuenta. Para cambiarlo, bórralo y créalo de nuevo.';
     } else if (editing?.spaceId != null) {
@@ -169,113 +274,441 @@ class _MovementFormState extends ConsumerState<MovementForm> {
           : 'Este movimiento viene de saldar un espacio compartido. Para cambiarlo, bórralo y créalo de nuevo.';
     }
 
+    final shortScreen = widget.fillHeight && MediaQuery.sizeOf(context).height < 720;
+    final amountText = _amount.text.isEmpty ? '0' : _amount.text;
+    final saveLabel = editing != null
+        ? 'Guardar cambios'
+        : isTransfer
+        ? 'Guardar traspaso'
+        : type == MovementType.income
+        ? 'Guardar ingreso'
+        : 'Guardar gasto';
+
+    final upper = <Widget>[
+      if (note != null)
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: c.hover, borderRadius: BorderRadius.circular(12)),
+          child: Text(note, style: TextStyle(color: c.muted, fontSize: 14)),
+        )
+      else ...[
+        _TypePill(
+          value: _type,
+          options: [
+            (MovementType.expense, 'Gasto'),
+            (MovementType.income, 'Ingreso'),
+            if (editing == null && active.length > 1) (null, 'Traspaso'),
+          ],
+          onChanged: (value) => setState(() => _type = value),
+        ),
+        SizedBox(height: shortScreen ? 6 : 18),
+        Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              '$amountText €',
+              style: displayStyle(
+                shortScreen ? 40 : 56,
+                weight: FontWeight.w600,
+                color: _amount.text.isEmpty ? c.muted : c.ink,
+              ).copyWith(letterSpacing: -2),
+            ),
+          ),
+        ),
+        if (_errors['amount'] != null)
+          Center(
+            child: Text(_errors['amount']!, style: TextStyle(fontSize: 12.5, color: c.neg)),
+          ),
+        const SizedBox(height: 8),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 8,
+            children: [
+              if (isTransfer) ...[
+                _Chip(
+                  icon: Icons.north_east,
+                  label: 'De ${transferFrom?.name ?? '—'}',
+                  highlight: true,
+                  onTap: () async {
+                    final id = await showOptionsPicker<String>(
+                      context,
+                      title: 'Traspasar desde',
+                      value: transferFrom?.id,
+                      options: [for (final a in active) AppOption(a.id, a.name)],
+                    );
+                    if (id != null) setState(() => _transferFrom = id);
+                  },
+                ),
+                _Chip(
+                  icon: Icons.south_east,
+                  label: 'A ${transferTo?.name ?? '—'}',
+                  onTap: () async {
+                    final id = await showOptionsPicker<String>(
+                      context,
+                      title: 'Traspasar a',
+                      value: transferTo?.id,
+                      options: [for (final a in active.where((a) => a.id != transferFrom?.id)) AppOption(a.id, a.name)],
+                    );
+                    if (id != null) setState(() => _transferTo = id);
+                  },
+                ),
+              ] else ...[
+                if (category != null)
+                  _Chip(
+                    icon: iconData(category.icon),
+                    label: category.name,
+                    highlight: true,
+                    onTap: () async {
+                      final id = await showOptionsPicker<String>(
+                        context,
+                        title: 'Categoría',
+                        value: category.id,
+                        options: [for (final cat in categories) AppOption(cat.id, cat.name)],
+                      );
+                      if (id != null) setState(() => _categoryId = id);
+                    },
+                  ),
+                if (showAccount && account != null)
+                  _Chip(
+                    icon: Icons.account_balance_wallet_outlined,
+                    label: account.name,
+                    onTap: () async {
+                      final id = await showOptionsPicker<String>(
+                        context,
+                        title: type == MovementType.income ? 'Ingresar en' : 'Pagar desde',
+                        value: account.id,
+                        options: [for (final a in selectable) AppOption(a.id, a.name)],
+                      );
+                      if (id != null) setState(() => _accountId = id);
+                    },
+                  ),
+              ],
+              _Chip(label: _date == today() ? 'Hoy' : shortDate(_date), onTap: _pickDate),
+            ],
+          ),
+        ),
+        if (_errors['category'] != null)
+          Center(
+            child: Text(_errors['category']!, style: TextStyle(fontSize: 12.5, color: c.neg)),
+          ),
+        if (_errors['transfer'] != null)
+          Center(
+            child: Text(_errors['transfer']!, style: TextStyle(fontSize: 12.5, color: c.neg)),
+          ),
+        if (!isTransfer) ...[
+          const SizedBox(height: 4),
+          _Details(
+            controller: _description,
+            error: _errors['description'],
+            expanded: _detailsOpen || _errors['description'] != null,
+            onToggle: () => setState(() => _detailsOpen = !_detailsOpen),
+          ),
+        ],
+      ],
+    ];
+    final footer = <Widget>[
+      if (_errors['save'] != null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(
+            _errors['save']!,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 13, color: c.neg),
+          ),
+        ),
+      if (!linked)
+        AppButton(
+          label: saveLabel,
+          icon: Icons.check_rounded,
+          height: shortScreen ? 52 : 56,
+          block: true,
+          loading: _saving,
+          onPressed: isTransfer ? _submitTransfer : _submit,
+        ),
+      if (editing != null) ...[
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            AppButton(
+              label: _confirmingDelete ? 'Confirmar borrado' : 'Borrar',
+              kind: ButtonKind.danger,
+              icon: Icons.delete_outline,
+              onPressed: _delete,
+            ),
+            const Spacer(),
+            AppButton(label: 'Cancelar', kind: ButtonKind.ghost, onPressed: () => _close(Navigator.of(context))),
+          ],
+        ),
+      ],
+    ];
+    final hasKeypad = note == null;
+
+    if (!widget.fillHeight) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ...upper,
+          if (hasKeypad) ...[const SizedBox(height: 10), _Keypad(onKey: _key)],
+          const SizedBox(height: 16),
+          ...footer,
+        ],
+      );
+    }
+
+    // En la hoja del shell todo debe caber sin scroll: el teclado numérico reparte el alto que sobra y Guardar queda fijo abajo.
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final footerPadding = EdgeInsets.only(top: 12, bottom: keyboardOpen ? 12 : widget.bottomReserve);
+    return LayoutBuilder(
+      builder: (context, box) {
+        final compact = box.maxHeight < 520;
+        final form = Column(
+          mainAxisSize: keyboardOpen ? MainAxisSize.min : MainAxisSize.max,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ...upper,
+            if (hasKeypad && !keyboardOpen) ...[SizedBox(height: compact ? 6 : 10), Expanded(child: _Keypad(onKey: _key, expand: true))],
+          ],
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: keyboardOpen ? SingleChildScrollView(child: form) : form),
+            Padding(
+              padding: footerPadding,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: footer),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+// Selector Gasto / Ingreso / Traspaso del lienzo; `null` es el traspaso.
+class _TypePill extends StatelessWidget {
+  const _TypePill({required this.value, required this.options, required this.onChanged});
+
+  final MovementType? value;
+  final List<(MovementType?, String)> options;
+  final ValueChanged<MovementType?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      height: 44,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: c.line, borderRadius: BorderRadius.circular(22)),
+      child: Row(
+        children: [
+          for (final (option, label) in options)
+            Expanded(
+              child: Pressable(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onChanged(option),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: option == value ? c.ink : Colors.transparent, borderRadius: BorderRadius.circular(18)),
+                    child: Text(
+                      label,
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: option == value ? c.bg : c.muted),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Chip extends StatelessWidget {
+  const _Chip({required this.label, required this.onTap, this.icon, this.highlight = false});
+
+  final String label;
+  final VoidCallback onTap;
+  final IconData? icon;
+  final bool highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Pressable(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          height: 44,
+          child: Center(
+            child: Container(
+              height: 36,
+              constraints: const BoxConstraints(maxWidth: 200),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(color: highlight ? c.accentSoft : c.bg, borderRadius: BorderRadius.circular(18)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon != null) ...[Icon(icon, size: 16, color: highlight ? c.accent : c.ink), const SizedBox(width: 6)],
+                  Flexible(
+                    child: Text(
+                      label,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: highlight ? c.accent : c.ink),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// Campos que el lienzo no muestra (la descripción) quedan plegados; con un error se abren solos.
+class _Details extends StatelessWidget {
+  const _Details({required this.controller, required this.error, required this.expanded, required this.onToggle});
+
+  final TextEditingController controller;
+  final String? error;
+  final bool expanded;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (note != null)
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: c.hover, borderRadius: BorderRadius.circular(12)),
-            child: Text(note, style: TextStyle(color: c.muted, fontSize: 14)),
-          )
-        else ...[
-          Segmented<MovementType>(
-            value: _type,
-            options: const [AppOption(MovementType.expense, 'Gasto'), AppOption(MovementType.income, 'Ingreso')],
-            onChanged: (type) => setState(() => _type = type),
-          ),
-          const SizedBox(height: 16),
-          AppField(
-            controller: _amount,
-            label: 'Importe (€)',
-            hint: '0,00',
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            error: _errors['amount'],
-            autofocus: editing == null,
-          ),
-          const SizedBox(height: 14),
-          AppField(
-            controller: _description,
-            label: 'Descripción',
-            hint: 'Ej. Compra semanal',
-            error: _errors['description'],
-            textCapitalization: TextCapitalization.sentences,
-          ),
-          const SizedBox(height: 14),
-          const FieldLabel('Categoría'),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final category in categories)
-                _CategoryPill(
-                  label: category.name,
-                  selected: category.id == categoryId,
-                  onTap: () => setState(() => _categoryId = category.id),
-                ),
-            ],
-          ),
-          if (_errors['category'] != null)
-            Padding(padding: const EdgeInsets.only(top: 6), child: Text(_errors['category']!, style: TextStyle(fontSize: 12, color: c.neg))),
-          if (showAccount) ...[
-            const SizedBox(height: 14),
-            AppSelect<String>(
-              label: _type == MovementType.income ? 'Ingresar en' : 'Pagar desde',
-              value: account,
-              options: [for (final a in selectable) AppOption(a.id, a.name)],
-              onChanged: (id) => setState(() => _accountId = id),
-            ),
-          ],
-          const SizedBox(height: 14),
-          DateField(label: 'Fecha', value: _date, onChanged: (date) => setState(() => _date = date)),
-        ],
-        const SizedBox(height: 22),
-        Row(
-          children: [
-            if (editing != null)
-              AppButton(
-                label: _confirmingDelete ? 'Confirmar borrado' : 'Borrar',
-                kind: ButtonKind.danger,
-                icon: Icons.delete_outline,
-                onPressed: _delete,
+        Pressable(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: onToggle,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Row(
+                children: [
+                  const Text('Detalles', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ListenableBuilder(
+                      listenable: controller,
+                      builder: (context, _) => Text(
+                        expanded ? '' : controller.text.trim(),
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 13, color: c.muted),
+                      ),
+                    ),
+                  ),
+                  Icon(expanded ? Icons.expand_less : Icons.expand_more, color: c.muted),
+                ],
               ),
-            const Spacer(),
-            AppButton(label: 'Cancelar', kind: ButtonKind.ghost, onPressed: () => Navigator.of(context).pop()),
-            if (!linked) ...[
-              const SizedBox(width: 8),
-              AppButton(label: editing == null ? 'Añadir' : 'Guardar', onPressed: _submit, loading: _saving),
-            ],
-          ],
+            ),
+          ),
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          alignment: Alignment.topCenter,
+          child: expanded
+              ? Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: AppField(
+                    controller: controller,
+                    label: 'Descripción',
+                    hint: 'Ej. Compra semanal',
+                    error: error,
+                    textCapitalization: TextCapitalization.sentences,
+                  ),
+                )
+              : const SizedBox(width: double.infinity),
         ),
       ],
     );
   }
 }
 
-class _CategoryPill extends StatelessWidget {
-  const _CategoryPill({required this.label, required this.selected, required this.onTap});
+class _Keypad extends StatelessWidget {
+  const _Keypad({required this.onKey, this.expand = false});
 
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
+  final ValueChanged<String> onKey;
+  // Con `expand` las filas se reparten el alto que haya, hasta 56 px por tecla.
+  final bool expand;
+
+  static const _keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', '⌫'];
+
+  Widget _key(BuildContext context, String key) {
+    final c = context.colors;
+    return Pressable(
+      child: Semantics(
+        button: true,
+        label: key == '⌫'
+            ? 'Borrar'
+            : key == ','
+            ? 'Coma'
+            : key,
+        excludeSemantics: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => onKey(key),
+          child: Container(
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: c.bg, borderRadius: BorderRadius.circular(18)),
+            child: key == '⌫'
+                ? Icon(Icons.backspace_outlined, size: 22, color: c.ink)
+                : Text(key, style: displayStyle(22, weight: FontWeight.w500)),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        constraints: const BoxConstraints(minHeight: 40),
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: selected ? c.accentSoft : Colors.transparent,
-          borderRadius: BorderRadius.circular(99),
-          border: Border.all(color: selected ? c.accent : c.line),
-        ),
-        child: Text(label, style: displayStyle(13, weight: FontWeight.w500, color: selected ? c.accent : c.muted)),
-      ),
+    if (!expand) {
+      return GridView.count(
+        crossAxisCount: 3,
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        childAspectRatio: 2.4,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        children: [for (final key in _keys) _key(context, key)],
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, box) {
+        final gap = box.maxHeight < 200 ? 6.0 : 10.0;
+        final rowHeight = ((box.maxHeight - gap * 3) / 4).clamp(0.0, 56.0);
+        return Align(
+          alignment: Alignment.topCenter,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var row = 0; row < 4; row++) ...[
+                if (row > 0) SizedBox(height: gap),
+                SizedBox(
+                  height: rowHeight,
+                  child: Row(
+                    children: [
+                      for (var col = 0; col < 3; col++) ...[
+                        if (col > 0) SizedBox(width: gap),
+                        Expanded(child: _key(context, _keys[row * 3 + col])),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
     );
   }
 }
