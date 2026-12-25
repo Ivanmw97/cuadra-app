@@ -2,8 +2,7 @@ import '../../core/format/dates.dart';
 import '../models/category.dart';
 import '../models/movement.dart';
 
-List<Movement> inMonth(List<Movement> movements, String month) =>
-    movements.where((m) => monthOf(m.date) == month).toList();
+List<Movement> inMonth(List<Movement> movements, String month) => movements.where((m) => monthOf(m.date) == month).toList();
 
 // Traspasos, préstamos recibidos y reembolsos de espacios mueven dinero, pero no son ingresos ni gastos.
 bool isMovementOfMoney(Movement m) => m.transferId != null || m.loanOf != null || (m.isIncome && m.spaceId != null);
@@ -50,12 +49,7 @@ List<CategoryTotal> expensesByCategory(List<Movement> movements, List<Category> 
   final sums = spentByCategory(movements);
   final rows = sums.entries.map((entry) {
     final category = categories.where((c) => c.id == entry.key).firstOrNull;
-    return CategoryTotal(
-      categoryId: entry.key,
-      name: category?.name ?? 'Sin categoría',
-      color: category?.color ?? 4,
-      cents: entry.value,
-    );
+    return CategoryTotal(categoryId: entry.key, name: category?.name ?? 'Sin categoría', color: category?.color ?? 4, cents: entry.value);
   }).toList();
   rows.sort((a, b) => b.cents.compareTo(a.cents));
   return rows;
@@ -106,12 +100,12 @@ class MonthPoint {
 }
 
 List<MonthPoint> monthlyTotals(List<Movement> movements, List<String> months) => [
-      for (final month in months)
-        () {
-          final t = totals(inMonth(movements, month));
-          return MonthPoint(month: month, income: t.income, expense: t.expense);
-        }(),
-    ];
+  for (final month in months)
+    () {
+      final t = totals(inMonth(movements, month));
+      return MonthPoint(month: month, income: t.income, expense: t.expense);
+    }(),
+];
 
 // Suma acumulada día a día de ingresos o gastos reales del mes, para las minigráficas.
 List<int> cumulativeByDay(List<Movement> movements, {required bool income, required int days}) {

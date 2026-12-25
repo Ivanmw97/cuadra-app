@@ -11,11 +11,8 @@ class Budget implements Entity {
 
   static const codec = DocCodec<Budget>(fromMap: _fromMap, toMap: _toMap);
 
-  factory Budget.fromMap(String id, Map<String, Object?> data) => Budget(
-        id: id,
-        categoryId: (data['categoryId'] as String?) ?? '',
-        limitCents: readInt(data['limitCents']),
-      );
+  factory Budget.fromMap(String id, Map<String, Object?> data) =>
+      Budget(id: id, categoryId: (data['categoryId'] as String?) ?? '', limitCents: readInt(data['limitCents']));
 
   static Budget _fromMap(String id, Map<String, Object?> data) => Budget.fromMap(id, data);
 

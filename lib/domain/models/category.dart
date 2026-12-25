@@ -3,13 +3,7 @@ import 'movement.dart';
 
 // Colección `users/{uid}/categories`.
 class Category implements Entity {
-  const Category({
-    required this.id,
-    required this.name,
-    required this.type,
-    required this.color,
-    this.icon,
-  });
+  const Category({required this.id, required this.name, required this.type, required this.color, this.icon});
 
   @override
   final String id;
@@ -22,31 +16,21 @@ class Category implements Entity {
   static const codec = DocCodec<Category>(fromMap: _fromMap, toMap: _toMap);
 
   factory Category.fromMap(String id, Map<String, Object?> data) => Category(
-        id: id,
-        name: (data['name'] as String?) ?? 'Sin nombre',
-        type: MovementType.parse(data['type']),
-        color: readInt(data['color']),
-        icon: readString(data['icon']),
-      );
+    id: id,
+    name: (data['name'] as String?) ?? 'Sin nombre',
+    type: MovementType.parse(data['type']),
+    color: readInt(data['color']),
+    icon: readString(data['icon']),
+  );
 
   static Category _fromMap(String id, Map<String, Object?> data) => Category.fromMap(id, data);
 
   static Map<String, Object?> _toMap(Category c) => c.toMap();
 
-  Map<String, Object?> toMap() => withoutNulls({
-        'name': name,
-        'type': type.name,
-        'color': color,
-        'icon': icon,
-      });
+  Map<String, Object?> toMap() => withoutNulls({'name': name, 'type': type.name, 'color': color, 'icon': icon});
 
-  Category copyWith({String? name, int? color, String? Function()? icon}) => Category(
-        id: id,
-        name: name ?? this.name,
-        type: type,
-        color: color ?? this.color,
-        icon: icon != null ? icon() : this.icon,
-      );
+  Category copyWith({String? name, int? color, String? Function()? icon}) =>
+      Category(id: id, name: name ?? this.name, type: type, color: color ?? this.color, icon: icon != null ? icon() : this.icon);
 }
 
 const defaultCategories = <Category>[

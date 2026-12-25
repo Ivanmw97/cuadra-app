@@ -60,45 +60,45 @@ class Movement implements Entity {
   static const codec = DocCodec<Movement>(fromMap: _fromMap, toMap: _toMap);
 
   factory Movement.fromMap(String id, Map<String, Object?> data) => Movement(
-        id: id,
-        type: MovementType.parse(data['type']),
-        description: (data['description'] as String?) ?? '',
-        categoryId: (data['categoryId'] as String?) ?? '',
-        amountCents: readInt(data['amountCents']),
-        date: (data['date'] as String?) ?? '1970-01-01',
-        accountId: readString(data['accountId']),
-        recurringId: readString(data['recurringId']),
-        goalId: readString(data['goalId']),
-        debtId: readString(data['debtId']),
-        cardId: readString(data['cardId']),
-        statementOf: readString(data['statementOf']),
-        transferId: readString(data['transferId']),
-        loanOf: readString(data['loanOf']),
-        spaceId: readString(data['spaceId']),
-        spaceExpenseId: readString(data['spaceExpenseId']),
-      );
+    id: id,
+    type: MovementType.parse(data['type']),
+    description: (data['description'] as String?) ?? '',
+    categoryId: (data['categoryId'] as String?) ?? '',
+    amountCents: readInt(data['amountCents']),
+    date: (data['date'] as String?) ?? '1970-01-01',
+    accountId: readString(data['accountId']),
+    recurringId: readString(data['recurringId']),
+    goalId: readString(data['goalId']),
+    debtId: readString(data['debtId']),
+    cardId: readString(data['cardId']),
+    statementOf: readString(data['statementOf']),
+    transferId: readString(data['transferId']),
+    loanOf: readString(data['loanOf']),
+    spaceId: readString(data['spaceId']),
+    spaceExpenseId: readString(data['spaceExpenseId']),
+  );
 
   static Movement _fromMap(String id, Map<String, Object?> data) => Movement.fromMap(id, data);
 
   static Map<String, Object?> _toMap(Movement m) => m.toMap();
 
   Map<String, Object?> toMap() => withoutNulls({
-        'type': type.name,
-        'description': description,
-        'categoryId': categoryId,
-        'amountCents': amountCents,
-        'date': date,
-        'accountId': accountId,
-        'recurringId': recurringId,
-        'goalId': goalId,
-        'debtId': debtId,
-        'cardId': cardId,
-        'statementOf': statementOf,
-        'transferId': transferId,
-        'loanOf': loanOf,
-        'spaceId': spaceId,
-        'spaceExpenseId': spaceExpenseId,
-      });
+    'type': type.name,
+    'description': description,
+    'categoryId': categoryId,
+    'amountCents': amountCents,
+    'date': date,
+    'accountId': accountId,
+    'recurringId': recurringId,
+    'goalId': goalId,
+    'debtId': debtId,
+    'cardId': cardId,
+    'statementOf': statementOf,
+    'transferId': transferId,
+    'loanOf': loanOf,
+    'spaceId': spaceId,
+    'spaceExpenseId': spaceExpenseId,
+  });
 
   // `accountId` se pasa como función para poder dejarlo vacío (null) a propósito.
   Movement copyWith({
@@ -109,23 +109,24 @@ class Movement implements Entity {
     int? amountCents,
     String? date,
     String? Function()? accountId,
-  }) =>
-      Movement(
-        id: id ?? this.id,
-        type: type ?? this.type,
-        description: description ?? this.description,
-        categoryId: categoryId ?? this.categoryId,
-        amountCents: amountCents ?? this.amountCents,
-        date: date ?? this.date,
-        accountId: accountId != null ? accountId() : this.accountId,
-        recurringId: recurringId,
-        goalId: goalId,
-        debtId: debtId,
-        cardId: cardId,
-        statementOf: statementOf,
-        transferId: transferId,
-        loanOf: loanOf,
-        spaceId: spaceId,
-        spaceExpenseId: spaceExpenseId,
-      );
+    String? spaceId,
+    String? spaceExpenseId,
+  }) => Movement(
+    id: id ?? this.id,
+    type: type ?? this.type,
+    description: description ?? this.description,
+    categoryId: categoryId ?? this.categoryId,
+    amountCents: amountCents ?? this.amountCents,
+    date: date ?? this.date,
+    accountId: accountId != null ? accountId() : this.accountId,
+    recurringId: recurringId,
+    goalId: goalId,
+    debtId: debtId,
+    cardId: cardId,
+    statementOf: statementOf,
+    transferId: transferId,
+    loanOf: loanOf,
+    spaceId: spaceId ?? this.spaceId,
+    spaceExpenseId: spaceExpenseId ?? this.spaceExpenseId,
+  );
 }

@@ -16,9 +16,9 @@ String? readString(Object? value) => value is String && value.isNotEmpty ? value
 
 // Firestore no admite campos nulos útiles: los opcionales se omiten en vez de escribirse como null.
 Map<String, Object?> withoutNulls(Map<String, Object?> map) => {
-      for (final entry in map.entries)
-        if (entry.value != null) entry.key: entry.value,
-    };
+  for (final entry in map.entries)
+    if (entry.value != null) entry.key: entry.value,
+};
 
 // Documento sin modelo propio (gastos fijos, deudas): solo se toca algún campo suelto y el resto se conserva tal cual.
 class RawDoc implements Entity {

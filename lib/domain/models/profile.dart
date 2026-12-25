@@ -24,15 +24,15 @@ class ProfileData {
   final bool onboarded;
 
   factory ProfileData.fromMap(Map<String, Object?> data) => ProfileData(
-        email: readString(data['email']),
-        firstName: readString(data['first_name']),
-        lastName: readString(data['last_name']),
-        alias: readString(data['alias']),
-        avatarId: readString(data['avatar_id']),
-        avatarColor: readInt(data['avatar_color']),
-        avatarPhoto: readString(data['avatar_photo']),
-        onboarded: data['onboarded'] == true,
-      );
+    email: readString(data['email']),
+    firstName: readString(data['first_name']),
+    lastName: readString(data['last_name']),
+    alias: readString(data['alias']),
+    avatarId: readString(data['avatar_id']),
+    avatarColor: readInt(data['avatar_color']),
+    avatarPhoto: readString(data['avatar_photo']),
+    onboarded: data['onboarded'] == true,
+  );
 
   String displayName(String? fallbackEmail) {
     final alias = this.alias?.trim();

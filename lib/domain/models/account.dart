@@ -10,8 +10,7 @@ enum AccountKind {
 
   final String label;
 
-  static AccountKind parse(Object? value) =>
-      AccountKind.values.firstWhere((k) => k.name == value, orElse: () => AccountKind.other);
+  static AccountKind parse(Object? value) => AccountKind.values.firstWhere((k) => k.name == value, orElse: () => AccountKind.other);
 }
 
 // Colección `users/{uid}/accounts`.
@@ -45,22 +44,26 @@ class Account implements Entity {
   final bool initialSet;
   final bool archived;
 
-  String get defaultIcon => kind == AccountKind.cash ? 'dinero' : kind == AccountKind.savings ? 'hucha' : 'banco';
+  String get defaultIcon => kind == AccountKind.cash
+      ? 'dinero'
+      : kind == AccountKind.savings
+      ? 'hucha'
+      : 'banco';
 
   static const codec = DocCodec<Account>(fromMap: _fromMap, toMap: _toMap);
 
   factory Account.fromMap(String id, Map<String, Object?> data) => Account(
-        id: id,
-        name: (data['name'] as String?) ?? 'Cuenta',
-        kind: AccountKind.parse(data['kind']),
-        initialCents: readInt(data['initialCents']),
-        color: readInt(data['color']),
-        icon: readString(data['icon']),
-        bank: readString(data['bank']),
-        main: data['main'] == true,
-        initialSet: data['initialSet'] == true,
-        archived: data['archived'] == true,
-      );
+    id: id,
+    name: (data['name'] as String?) ?? 'Cuenta',
+    kind: AccountKind.parse(data['kind']),
+    initialCents: readInt(data['initialCents']),
+    color: readInt(data['color']),
+    icon: readString(data['icon']),
+    bank: readString(data['bank']),
+    main: data['main'] == true,
+    initialSet: data['initialSet'] == true,
+    archived: data['archived'] == true,
+  );
 
   static Account _fromMap(String id, Map<String, Object?> data) => Account.fromMap(id, data);
 
@@ -68,16 +71,16 @@ class Account implements Entity {
 
   // Los booleanos falsos se omiten igual que en la web, donde los campos opcionales no existen.
   Map<String, Object?> toMap() => withoutNulls({
-        'name': name,
-        'kind': kind.name,
-        'initialCents': initialCents,
-        'color': color,
-        'icon': icon,
-        'bank': bank,
-        'main': main ? true : null,
-        'initialSet': initialSet ? true : null,
-        'archived': archived ? true : null,
-      });
+    'name': name,
+    'kind': kind.name,
+    'initialCents': initialCents,
+    'color': color,
+    'icon': icon,
+    'bank': bank,
+    'main': main ? true : null,
+    'initialSet': initialSet ? true : null,
+    'archived': archived ? true : null,
+  });
 
   Account copyWith({
     String? name,
@@ -89,17 +92,16 @@ class Account implements Entity {
     bool? main,
     bool? initialSet,
     bool? archived,
-  }) =>
-      Account(
-        id: id,
-        name: name ?? this.name,
-        kind: kind ?? this.kind,
-        initialCents: initialCents ?? this.initialCents,
-        color: color ?? this.color,
-        icon: icon != null ? icon() : this.icon,
-        bank: bank != null ? bank() : this.bank,
-        main: main ?? this.main,
-        initialSet: initialSet ?? this.initialSet,
-        archived: archived ?? this.archived,
-      );
+  }) => Account(
+    id: id,
+    name: name ?? this.name,
+    kind: kind ?? this.kind,
+    initialCents: initialCents ?? this.initialCents,
+    color: color ?? this.color,
+    icon: icon != null ? icon() : this.icon,
+    bank: bank != null ? bank() : this.bank,
+    main: main ?? this.main,
+    initialSet: initialSet ?? this.initialSet,
+    archived: archived ?? this.archived,
+  );
 }
