@@ -54,6 +54,7 @@ Future<Harness> pumpPhone(
   List<Override> overrides = const [],
   ProfileService? profileService,
   Repositories? repositories,
+  bool disableAnimations = true,
 }) async {
   final problems = <String>[];
   final original = FlutterError.onError;
@@ -101,7 +102,7 @@ Future<Harness> pumpPhone(
         theme: theme ?? buildTheme(Brightness.light, AccentId.esmeralda),
         routerConfig: router,
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(phone.scale), disableAnimations: true),
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(phone.scale), disableAnimations: disableAnimations),
           child: child!,
         ),
       ),

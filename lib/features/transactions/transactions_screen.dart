@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/format/dates.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/ui/motion.dart';
 import '../../core/ui/overlays.dart';
 import '../../core/ui/page.dart';
 import '../../core/ui/widgets.dart';
@@ -12,6 +11,7 @@ import '../../domain/logic/accounts.dart';
 import '../../providers/providers.dart';
 import 'movement_form.dart';
 import 'movement_tile.dart';
+import 'scope_filter.dart';
 
 enum _TypeFilter { all, expense, income, transfer }
 
@@ -95,14 +95,17 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
         ],
       ),
       children: [
-        // En pantallas estrechas el botón de filtros pasa a una segunda fila en vez de quedar fuera de la vista.
-        Wrap(
-          spacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
+        Row(
           children: [
-            for (final (scope, label) in const [(_Scope.all, 'Todos'), (_Scope.mine, 'Míos'), (_Scope.spaces, 'Espacios')])
-              _ScopeChip(label: label, selected: _scope == scope, onTap: () => setState(() => _scope = scope)),
-            RoundButton(icon: Icons.tune, tooltip: 'Filtros', active: detailFilters, onTap: () => _showFilters(context)),
+            Expanded(
+              child: ScopeSegmented<_Scope>(
+                value: _scope,
+                options: const [(_Scope.all, 'Todos'), (_Scope.mine, 'Míos'), (_Scope.spaces, 'Espacios')],
+                onChanged: (scope) => setState(() => _scope = scope),
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilterButton(active: detailFilters, onTap: () => _showFilters(context)),
           ],
         ),
         if (_searching)
@@ -194,45 +197,6 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
             ],
           );
         },
-      ),
-    );
-  }
-}
-
-class _ScopeChip extends StatelessWidget {
-  const _ScopeChip({required this.label, required this.selected, required this.onTap});
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Pressable(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: SizedBox(
-          height: 44,
-          child: Center(
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              height: 40,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: selected ? c.ink : c.surface,
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: selected ? null : c.shadow,
-              ),
-              child: Text(
-                label,
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: selected ? c.bg : c.ink),
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }

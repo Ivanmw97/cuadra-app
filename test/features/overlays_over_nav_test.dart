@@ -4,6 +4,7 @@ import 'package:cuadra/features/debts/debt_art.dart';
 import 'package:cuadra/features/debts/debt_detail_screen.dart';
 import 'package:cuadra/features/profile/profile_screen.dart';
 import 'package:cuadra/features/transactions/movement_tile.dart';
+import 'package:cuadra/features/transactions/scope_filter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -72,7 +73,7 @@ final flows = <Flow>[
     'Movimientos → filtros',
     tab: 1,
     reach: [],
-    open: () => roundButton('Filtros'),
+    open: () => find.byType(FilterButton),
     cover: sheet,
     last: () => find.text('Quitar filtros'),
   ),

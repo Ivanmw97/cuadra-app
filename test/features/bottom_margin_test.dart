@@ -30,6 +30,7 @@ import 'package:cuadra/dev/mock_data.dart';
 import 'package:cuadra/core/ui/overlays.dart' show PillChip;
 import 'package:cuadra/core/ui/page.dart' show RoundButton;
 import 'package:cuadra/core/ui/widgets.dart';
+import 'package:cuadra/features/transactions/scope_filter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -159,7 +160,13 @@ void main() {
         () => find.text('Borrar espacio'),
         true,
       ),
-      ('Filtros de movimientos', () => const TransactionsScreen(), () => roundButton('Filtros'), () => find.text('Quitar filtros'), true),
+      (
+        'Filtros de movimientos',
+        () => const TransactionsScreen(),
+        () => find.byType(FilterButton),
+        () => find.text('Quitar filtros'),
+        true,
+      ),
       ('Elegir mes', () => const DashboardScreen(), () => find.byType(MonthChipFinder.type).last, () => find.byType(ListTile), true),
     ];
     for (final (name, home, open, last, nav) in fromScreens) {
