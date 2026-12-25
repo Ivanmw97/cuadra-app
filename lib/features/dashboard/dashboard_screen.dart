@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,12 +8,14 @@ import '../../core/format/money.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/overlays.dart';
+import '../../core/ui/motion.dart';
 import '../../core/ui/page.dart';
+import '../../core/ui/profile_avatar.dart';
 import '../../core/ui/widgets.dart';
 import '../../domain/logic/accounts.dart';
-import '../../domain/logic/budgets.dart';
 import '../../domain/logic/summary.dart';
 import '../../providers/providers.dart';
+import '../spaces/spaces_screen.dart';
 import '../transactions/movement_form.dart';
 import '../transactions/movement_tile.dart';
 
@@ -29,11 +29,13 @@ class DashboardScreen extends ConsumerStatefulWidget {
 class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   String _month = currentMonth();
 
-  String _greeting(String name) {
+  String _salute() {
     final hour = DateTime.now().hour;
-    final salute = hour < 13 ? 'Buenos días' : hour < 21 ? 'Buenas tardes' : 'Buenas noches';
-    final first = name.split(' ').first;
-    return first.isEmpty ? salute : '$salute, $first';
+    return hour < 13
+        ? 'Buenos días'
+        : hour < 21
+        ? 'Buenas tardes'
+        : 'Buenas noches';
   }
 
   @override
@@ -41,7 +43,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final c = context.colors;
     final accounts = ref.watch(accountsProvider).items;
     final categories = ref.watch(categoriesProvider).items;
-    final budgets = ref.watch(budgetsProvider).items;
     final movements = ref.watch(movementsProvider).items;
     final viewAccount = ref.watch(viewAccountProvider);
     final activeAccounts = accounts.where((a) => !a.archived).toList();
@@ -54,13 +55,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final summary = totals(monthMovements);
     final hasData = monthMovements.isNotEmpty;
 
-    final prevMonth = shiftMonth(_month, -1);
-    final prevMovements = inMonth(accountMovements, prevMonth);
+    final prevMovements = inMonth(accountMovements, shiftMonth(_month, -1));
 
     final monthEnd = isCurrentMonth ? today() : '$_month-${daysInMonth(_month).toString().padLeft(2, '0')}';
-    int balanceAt(String upTo) => viewAccount != null
-        ? balanceOf(viewAccount, accounts, movements, upTo: upTo)
-        : totalBalance(accounts, movements, upTo: upTo);
+    int balanceAt(String upTo) =>
+        viewAccount != null ? balanceOf(viewAccount, accounts, movements, upTo: upTo) : totalBalance(accounts, movements, upTo: upTo);
     final balanceNow = balanceAt(monthEnd);
     final openingBalance = balanceAt(addDays('$_month-01', -1));
 
@@ -68,255 +67,301 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         ? projectedBalanceFromHistory(summary.balance, prevMovements, elapsedDays)
         : projectedBalance(summary.income, summary.expense, elapsedDays, _month);
 
-    // Se compara con el mismo tramo del mes anterior para que sea justo a mitad de mes.
-    int? balanceDiff;
-    if (prevMovements.isNotEmpty) {
-      final prevDay = math.min(elapsedDays, daysInMonth(prevMonth));
-      balanceDiff = summary.balance - balanceSeries(accountMovements, prevMonth, prevDay)[prevDay - 1];
-    }
-
     final series = balanceSeries(accountMovements, _month, elapsedDays).map((v) => (v + openingBalance) / 100).toList();
-    final byCategory = expensesByCategory(monthMovements, categories);
-
-    final incomeSeries = cumulativeByDay(monthMovements, income: true, days: elapsedDays);
-    final expenseSeries = cumulativeByDay(monthMovements, income: false, days: elapsedDays);
-    final rateSeries = [
-      for (var i = 0; i < incomeSeries.length; i++) incomeSeries[i] > 0 ? (incomeSeries[i] - expenseSeries[i]) / incomeSeries[i] * 100 : 0.0,
-    ];
-    int count(bool income) => monthMovements.where((m) => m.isIncome == income && !isMovementOfMoney(m)).length;
-    String plural(int n) => '$n ${n == 1 ? 'movimiento' : 'movimientos'}';
-
-    final spent = spentByCategory(monthMovements);
-    final budgetRows = [
-      for (final b in budgets)
-        (
-          name: categories.where((cat) => cat.id == b.categoryId).firstOrNull?.name ?? 'Sin categoría',
-          spent: spent[b.categoryId] ?? 0,
-          limit: b.limitCents,
-          status: budgetStatus(spent[b.categoryId] ?? 0, b.limitCents),
-        ),
-    ]..sort((a, b) => b.status.percent.compareTo(a.status.percent));
-
-    final legendTotal = summary.expense == 0 ? 1 : summary.expense;
-    final top = byCategory.take(5).toList();
-    final rest = byCategory.skip(5).fold<int>(0, (sum, row) => sum + row.cents);
-    final legend = [
-      for (final row in top) (name: row.name, color: row.color, cents: row.cents),
-      if (rest > 0) (name: 'Otros', color: 4, cents: rest),
-    ];
-
+    final recent = monthMovements.take(3).toList();
     final name = ref.watch(displayNameProvider);
-    final recent = monthMovements.take(7).toList();
 
-    return PageScaffold(
-      title: _greeting(name),
-      subtitle: 'Resumen de ${monthName(_month)} ${_month.substring(0, 4)}${viewAccount != null ? ' · ${viewAccount.name}' : ''}',
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => showMovementForm(context),
-        icon: const Icon(Icons.add),
-        label: const Text('Nuevo movimiento'),
-      ),
-      children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Align(alignment: Alignment.centerLeft, child: MonthPicker(month: _month, onChanged: (month) => setState(() => _month = month))),
-            if (activeAccounts.length > 1) ...[
-              const SizedBox(height: 10),
-              AppSelect<String>(
-                label: 'Cuenta',
-                hideLabel: true,
-                value: viewAccount?.id ?? AccountViewNotifier.all,
-                options: [const AppOption(AccountViewNotifier.all, 'Todas las cuentas'), for (final a in activeAccounts) AppOption(a.id, a.name)],
-                onChanged: (id) => ref.read(accountViewProvider.notifier).select(id),
-              ),
-            ],
-          ],
-        ),
-        AppCard(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(viewAccount != null ? 'Saldo de ${viewAccount.name}' : 'Saldo disponible', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: c.muted)),
-              const SizedBox(height: 8),
-              Text(formatMoney(balanceNow), style: displayStyle(38, color: balanceNow < 0 ? c.neg : c.ink, height: 1.05)),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  ToneChip('${formatSigned(summary.balance)} ${isCurrentMonth ? 'este mes' : 'ese mes'}', tone: summary.balance >= 0 ? Tone.good : Tone.bad),
-                  if (balanceDiff != null) ToneChip('${formatSigned(balanceDiff)} que en ${monthName(prevMonth)}', tone: balanceDiff >= 0 ? Tone.good : Tone.bad),
-                  if (isCurrentMonth && hasData) ToneChip('Fin de mes estimado: ${formatMoney(openingBalance + projection)}'),
-                ],
-              ),
-              const SizedBox(height: 16),
-              if (hasData)
-                SeriesChart(values: series, color: c.accent, height: 190, showAxes: true)
-              else
-                const EmptyState(icon: Icons.bar_chart, title: 'Aún no hay movimientos este mes', text: 'Añade tu primer gasto o ingreso y aquí verás cómo evoluciona tu saldo.'),
-            ],
-          ),
-        ),
-        _KpiCard(label: 'Ingresos', value: '+${formatMoney(summary.income)}', valueColor: c.accent, hint: plural(count(true)), series: incomeSeries.map((v) => v / 100).toList(), color: c.accent),
-        _KpiCard(label: 'Gastos', value: '−${formatMoney(summary.expense)}', valueColor: c.neg, hint: plural(count(false)), series: expenseSeries.map((v) => v / 100).toList(), color: c.neg),
-        _KpiCard(
-          label: 'Ahorro',
-          value: summary.income > 0 ? '${summary.savingsRate} %' : '—',
-          valueColor: c.ink,
-          hint: 'de tus ingresos del mes',
-          series: rateSeries,
-          color: c.category(1),
-        ),
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SectionTitle('Gasto por categoría'),
-              const SizedBox(height: 14),
-              if (byCategory.isEmpty)
-                Text('Sin gastos este mes.', style: TextStyle(color: c.muted))
-              else ...[
-                Center(
-                  child: DonutChart(
-                    slices: [for (final row in byCategory) DonutSlice(row.cents.toDouble(), c.category(row.color))],
-                    centerValue: formatMoney(summary.expense),
-                    centerLabel: 'gastado',
+    final spaces = ref.watch(spacesProvider).items;
+    final spaceBalances = [for (final space in spaces) myBalanceIn(ref, space)];
+    final owedInSpaces = spaceBalances.fold(0, (sum, v) => sum + v);
+
+    // Foto y nombre llevan al perfil.
+    final greeting = Semantics(
+      button: true,
+      label: 'Perfil de $name',
+      excludeSemantics: true,
+      child: Pressable(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => context.push('/profile'),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Row(
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: c.line, width: 1),
                   ),
+                  child: const Padding(padding: EdgeInsets.all(2), child: MyAvatar(size: 44)),
                 ),
-                const SizedBox(height: 18),
-                for (final item in legend)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Row(
-                      children: [
-                        CategoryDot(item.color),
-                        const SizedBox(width: 10),
-                        Expanded(child: Text(item.name, overflow: TextOverflow.ellipsis)),
-                        Text('${(item.cents / legendTotal * 100).round()} %', style: TextStyle(color: c.muted)),
-                        const SizedBox(width: 12),
-                        SizedBox(width: 92, child: Text(formatMoney(item.cents), textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.w600))),
-                      ],
-                    ),
-                  ),
-              ],
-            ],
-          ),
-        ),
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SectionTitle('Presupuestos', action: 'Ver todos', onAction: () => context.go('/budgets')),
-              const SizedBox(height: 12),
-              if (budgetRows.isEmpty)
-                Text('Crea un presupuesto para controlar lo que gastas en cada categoría.', style: TextStyle(color: c.muted))
-              else
-                for (final row in budgetRows.take(4))
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(child: Text(row.name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600))),
-                            Text('${formatMoney(row.spent)} / ${formatMoney(row.limit)}', style: TextStyle(color: c.muted, fontSize: 13)),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        AppProgressBar(percent: row.status.percent.toDouble(), tone: _tone(row.status.tone)),
-                        const SizedBox(height: 8),
-                        ToneChip('${row.status.percent} % · ${row.status.label}', tone: _tone(row.status.tone)),
-                      ],
-                    ),
-                  ),
-            ],
-          ),
-        ),
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SectionTitle('Mis cuentas', action: 'Ver cuentas', onAction: () => context.go('/accounts')),
-              const SizedBox(height: 10),
-              for (final account in activeAccounts)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Row(
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      IconBadge(icon: account.icon ?? account.defaultIcon, color: account.color, size: 34),
-                      const SizedBox(width: 12),
-                      Expanded(child: Text(account.name, overflow: TextOverflow.ellipsis)),
-                      Text(formatMoney(balanceOf(account, accounts, movements, upTo: today())), style: const TextStyle(fontWeight: FontWeight.w600)),
+                      Text(_salute(), style: TextStyle(fontSize: 12, color: c.muted, height: 1.3)),
+                      const SizedBox(height: 2),
+                      Text(
+                        name.split(' ').first,
+                        overflow: TextOverflow.ellipsis,
+                        style: displayStyle(24, weight: FontWeight.w600, height: 1.2),
+                      ),
                     ],
                   ),
                 ),
-            ],
+              ],
+            ),
           ),
         ),
-        AppCard(
-          padding: EdgeInsets.zero,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      ),
+    );
+    final monthChip = MonthChip(month: _month, onChanged: (month) => setState(() => _month = month));
+    final accountChip = PillChip(
+      label: viewAccount?.name ?? 'Todas las cuentas',
+      maxWidth: 190,
+      onTap: () async {
+        final id = await showOptionsPicker<String>(
+          context,
+          title: 'Cuenta',
+          value: viewAccount?.id ?? AccountViewNotifier.all,
+          options: [const AppOption(AccountViewNotifier.all, 'Todas'), for (final a in activeAccounts) AppOption(a.id, a.name)],
+        );
+        if (id != null) ref.read(accountViewProvider.notifier).select(id);
+      },
+    );
+
+    final recentGroups = recent.isEmpty
+        ? null
+        : MovementGroups(
+            movements: recent,
+            categories: categories,
+            accounts: accounts,
+            inlineDay: true,
+            onTap: (m) => showMovementForm(context, editing: m),
+          );
+
+    return TabPage(
+      // Debajo, en su propia fila, la cuenta (solo con varias) a la izquierda y el mes a la derecha: dos controles del mismo alto.
+      header: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          greeting,
+          const SizedBox(height: 16),
+          Row(
+            mainAxisAlignment: activeAccounts.length > 1 ? MainAxisAlignment.spaceBetween : MainAxisAlignment.end,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 16, 18, 6),
-                child: SectionTitle('Últimos movimientos', action: 'Ver movimientos', onAction: () => context.go('/transactions')),
-              ),
-              if (recent.isEmpty)
-                Padding(padding: const EdgeInsets.fromLTRB(18, 8, 18, 20), child: Text('Todavía no hay movimientos.', style: TextStyle(color: c.muted)))
-              else
-                for (var i = 0; i < recent.length; i++) ...[
-                  if (i > 0) Divider(height: 1, color: c.line),
-                  MovementTile(movement: recent[i], categories: categories, accounts: accounts, onTap: () => showMovementForm(context, editing: recent[i])),
-                ],
+              if (activeAccounts.length > 1) Flexible(child: accountChip),
+              monthChip,
             ],
           ),
+        ],
+      ),
+      children: [
+        _Hero(
+          label: viewAccount != null ? viewAccount.name : 'Saldo disponible',
+          balance: balanceNow,
+          delta:
+              '${formatSigned(summary.balance)} ${isCurrentMonth ? 'este mes' : 'ese mes'}'
+              '${isCurrentMonth && hasData ? ' · Fin de mes ${formatMoney(openingBalance + projection)}' : ''}',
+          series: hasData ? series : null,
         ),
+        Row(
+          children: [
+            Expanded(
+              child: _Stat(label: 'Ingresos', cents: summary.income, color: c.accent),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _Stat(label: 'Gastos', cents: summary.expense, color: c.ink),
+            ),
+          ],
+        ),
+        if (recentGroups != null)
+          recentGroups
+        else if (!hasData)
+          Text('Aún no hay movimientos este mes. Pulsa + para añadir el primero.', style: TextStyle(color: c.muted, fontSize: 14)),
+        if (spaces.isNotEmpty)
+          AppCard(
+            onTap: () => context.go('/spaces'),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            child: Row(
+              children: [
+                _AvatarStack(names: [for (final space in spaces.take(1)) ...space.memberIds.map(space.nameOf).take(3)]),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${spaces.length} ${spaces.length == 1 ? 'espacio' : 'espacios'}',
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        owedInSpaces > 0
+                            ? 'Te deben ${formatMoney(owedInSpaces)}'
+                            : owedInSpaces < 0
+                            ? 'Debes ${formatMoney(-owedInSpaces)}'
+                            : 'Estáis a mano',
+                        style: TextStyle(fontSize: 12, color: c.muted),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right, color: c.muted),
+              ],
+            ),
+          ),
       ],
     );
   }
 }
 
-Tone _tone(BudgetTone tone) => switch (tone) {
-      BudgetTone.good => Tone.good,
-      BudgetTone.warn => Tone.warn,
-      BudgetTone.bad => Tone.bad,
-    };
-
-class _KpiCard extends StatelessWidget {
-  const _KpiCard({required this.label, required this.value, required this.valueColor, required this.hint, required this.series, required this.color});
+class _Hero extends StatelessWidget {
+  const _Hero({required this.label, required this.balance, required this.delta, required this.series});
 
   final String label;
-  final String value;
-  final Color valueColor;
-  final String hint;
-  final List<double> series;
+  final int balance;
+  final String delta;
+  final List<double>? series;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(32),
+        gradient: LinearGradient(
+          begin: const Alignment(-0.6, -1),
+          end: const Alignment(0.6, 1),
+          colors: c.heroGradient,
+          stops: const [0, 0.55, 1],
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(label, style: TextStyle(fontSize: 13, color: c.onHeroMuted)),
+          const SizedBox(height: 6),
+          CountUp(
+            value: balance,
+            builder: (_, v) => FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                formatMoney(v),
+                style: displayStyle(42, weight: FontWeight.w600, color: c.onHero).copyWith(letterSpacing: -1),
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(delta, style: TextStyle(fontSize: 13, color: c.onHeroMuted)),
+          // La curva ocupa su propia franja de 56 px dentro del padding: no cruza ningún texto ni toca el borde de la tarjeta.
+          if (series != null) ...[
+            const SizedBox(height: 16),
+            SizedBox(
+              height: 56,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Opacity(
+                  opacity: 0.7,
+                  child: DrawIn(
+                    delay: const Duration(milliseconds: 250),
+                    builder: (context, p) => DrawClip(
+                      progress: p,
+                      child: SeriesChart(values: series!, color: c.onHero, height: 48),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _AvatarStack extends StatelessWidget {
+  const _AvatarStack({required this.names});
+
+  final List<String> names;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return SizedBox(
+      width: 34 + (names.length - 1) * 24.0,
+      height: 34,
+      child: Stack(
+        children: [
+          for (final (i, name) in names.indexed)
+            Positioned(
+              left: i * 24.0,
+              child: Container(
+                width: 34,
+                height: 34,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: c.category(i + 2),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: c.surface, width: 2),
+                ),
+                child: Text(
+                  name.isEmpty ? '?' : name[0].toUpperCase(),
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({required this.label, required this.cents, required this.color});
+
+  final String label;
+  final int cents;
   final Color color;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     return AppCard(
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: c.muted)),
-                const SizedBox(height: 6),
-                FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: displayStyle(26, color: valueColor))),
-                const SizedBox(height: 4),
-                Text(hint, style: TextStyle(fontSize: 13, color: c.muted)),
-              ],
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 40),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, color: c.muted),
             ),
-          ),
-          const SizedBox(width: 12),
-          SizedBox(width: 96, child: SeriesChart(values: series, color: color, height: 46)),
-        ],
+            CountUp(
+              value: cents,
+              builder: (_, v) => FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  formatMoney(v),
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: color,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
