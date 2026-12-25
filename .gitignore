@@ -81,3 +81,37 @@ app.*.map.json
 *.p8
 *.cer
 *.mobileprovision
+
+# Firebase: se descargan de la consola o los genera `flutterfire configure` (ver docs/firebase.md)
+/android/app/google-services.json
+/ios/Runner/GoogleService-Info.plist
+/firebase.json
+/lib/firebase_options.dart
+.firebaserc
+
+# Firmas y entorno
+key.properties
+local.properties
+.env
+.env.*
+
+# Generados y del editor
+build/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+Pods/
+.gradle/
+.DS_Store
+
+# Asistentes y herramientas de apoyo: instrucciones, prompts, notas y capturas generadas
+CLAUDE.md
+AGENTS.md
+.claude/
+.cursor/
+/prompts/
+/notas/
+/capturas/
+shot.dart
+_shots_test.dart
+*.shot.png

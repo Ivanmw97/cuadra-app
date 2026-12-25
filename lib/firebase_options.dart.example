@@ -1,0 +1,9 @@
+// Plantilla. El archivo real (`lib/firebase_options.dart`) no se sube al repositorio: se genera con `flutterfire configure`
+// (ver docs/firebase.md). Cópiala solo si quieres compilar `main_pro.dart` sin configurar Firebase y sabiendo que fallará al arrancar.
+import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
+
+class DefaultFirebaseOptions {
+  static FirebaseOptions get currentPlatform {
+    throw UnsupportedError('Falta la configuración de Firebase. Ejecuta `flutterfire configure` en la raíz del proyecto.');
+  }
+}
