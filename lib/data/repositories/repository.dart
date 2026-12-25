@@ -1,7 +1,9 @@
 import '../../domain/models/account.dart';
 import '../../domain/models/budget.dart';
 import '../../domain/models/category.dart';
+import '../../domain/models/debt.dart';
 import '../../domain/models/entity.dart';
+import '../../domain/models/goal.dart';
 import '../../domain/models/movement.dart';
 
 abstract class Repository<T extends Entity> {
@@ -27,13 +29,15 @@ class Repositories {
     required this.budgets,
     required this.recurring,
     required this.debts,
+    required this.goals,
   });
 
   final Repository<Movement> movements;
   final Repository<Account> accounts;
   final Repository<Category> categories;
   final Repository<Budget> budgets;
-  // La app móvil aún no tiene gastos fijos ni deudas, pero la web guarda en ellos el id de la cuenta y hay que mantenerlo al borrarla.
+  // La app móvil aún no tiene gastos fijos, pero la web guarda en ellos el id de la cuenta y hay que mantenerlo al borrarla.
   final Repository<RawDoc> recurring;
-  final Repository<RawDoc> debts;
+  final Repository<Debt> debts;
+  final Repository<Goal> goals;
 }

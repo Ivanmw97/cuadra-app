@@ -38,11 +38,8 @@ class FirebaseAuthService implements AuthService {
 
   final fb.FirebaseAuth _auth;
 
-  AppUser _map(fb.User user) => AppUser(
-        id: user.uid,
-        email: user.email ?? '',
-        providers: user.providerData.map((p) => p.providerId).toList(),
-      );
+  AppUser _map(fb.User user) =>
+      AppUser(id: user.uid, email: user.email ?? '', providers: user.providerData.map((p) => p.providerId).toList());
 
   @override
   Stream<AppUser?> changes() => _auth.authStateChanges().map((user) => user == null ? null : _map(user));

@@ -3,7 +3,9 @@ import 'dart:async';
 import '../../domain/models/account.dart';
 import '../../domain/models/budget.dart';
 import '../../domain/models/category.dart';
+import '../../domain/models/debt.dart';
 import '../../domain/models/entity.dart';
+import '../../domain/models/goal.dart';
 import '../../domain/models/movement.dart';
 import 'repository.dart';
 
@@ -57,12 +59,14 @@ Repositories memoryRepositories({
   List<Account> accounts = const [],
   List<Category> categories = const [],
   List<Budget> budgets = const [],
-}) =>
-    Repositories(
-      movements: MemoryRepository(Movement.codec, movements),
-      accounts: MemoryRepository(Account.codec, accounts),
-      categories: MemoryRepository(Category.codec, categories),
-      budgets: MemoryRepository(Budget.codec, budgets),
-      recurring: MemoryRepository(RawDoc.codec),
-      debts: MemoryRepository(RawDoc.codec),
-    );
+  List<Debt> debts = const [],
+  List<Goal> goals = const [],
+}) => Repositories(
+  movements: MemoryRepository(Movement.codec, movements),
+  accounts: MemoryRepository(Account.codec, accounts),
+  categories: MemoryRepository(Category.codec, categories),
+  budgets: MemoryRepository(Budget.codec, budgets),
+  recurring: MemoryRepository(RawDoc.codec),
+  debts: MemoryRepository(Debt.codec, debts),
+  goals: MemoryRepository(Goal.codec, goals),
+);

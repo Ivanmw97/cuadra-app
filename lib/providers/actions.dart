@@ -7,6 +7,7 @@ import '../domain/logic/accounts.dart';
 import '../domain/models/account.dart';
 import '../domain/models/budget.dart';
 import '../domain/models/category.dart';
+import '../domain/models/debt.dart';
 import '../domain/models/entity.dart';
 import '../domain/models/movement.dart';
 import 'providers.dart';
@@ -118,12 +119,25 @@ class AccountActions {
         await repos.movements.update(m.copyWith(accountId: () => becomesDefault ? null : destination.id));
       }
       await _repoint(repos.recurring, target.id, becomesDefault ? null : destination.id);
-      await _repoint(repos.debts, target.id, becomesDefault ? null : destination.id);
+      await _repointDebts(repos.debts, target.id, becomesDefault ? null : destination.id);
     }
     await repos.accounts.remove(target.id);
   }
 
-  // Los gastos fijos y deudas los gestiona la web: aquí solo se cambia su `accountId` y el resto del documento queda igual.
+  Future<void> _repointDebts(Repository<Debt> repo, String from, String? to) async {
+    final debts = await repo.watch().first;
+    for (final debt in debts.where((d) => d.accountId == from)) {
+      final data = debt.toMap();
+      if (to == null) {
+        data.remove('accountId');
+      } else {
+        data['accountId'] = to;
+      }
+      await repo.update(Debt.fromMap(debt.id, data));
+    }
+  }
+
+  // Los gastos fijos los gestiona la web: aquí solo se cambia su `accountId` y el resto del documento queda igual.
   Future<void> _repoint(Repository<RawDoc> repo, String from, String? to) async {
     final docs = await repo.watch().first;
     for (final doc in docs.where((d) => d.data['accountId'] == from)) {
@@ -145,27 +159,31 @@ class AccountActions {
     final movements = _ref.read(movementActionsProvider);
     final transferId = _newTransferId();
 
-    final out = await movements.add(Movement(
-      id: '',
-      type: MovementType.expense,
-      description: 'Traspaso a ${to.name}',
-      categoryId: expense.id,
-      amountCents: cents,
-      date: date,
-      transferId: transferId,
-      accountId: from.id,
-    ));
-    try {
-      await movements.add(Movement(
+    final out = await movements.add(
+      Movement(
         id: '',
-        type: MovementType.income,
-        description: 'Traspaso desde ${from.name}',
-        categoryId: income.id,
+        type: MovementType.expense,
+        description: 'Traspaso a ${to.name}',
+        categoryId: expense.id,
         amountCents: cents,
         date: date,
         transferId: transferId,
-        accountId: to.id,
-      ));
+        accountId: from.id,
+      ),
+    );
+    try {
+      await movements.add(
+        Movement(
+          id: '',
+          type: MovementType.income,
+          description: 'Traspaso desde ${from.name}',
+          categoryId: income.id,
+          amountCents: cents,
+          date: date,
+          transferId: transferId,
+          accountId: to.id,
+        ),
+      );
       return true;
     } catch (_) {
       await _repositories(_ref).movements.remove(out.id);

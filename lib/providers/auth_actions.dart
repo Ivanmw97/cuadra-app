@@ -14,15 +14,17 @@ class AuthActions {
 
   Future<void> signUp({required String email, required String password, required String firstName, required String lastName}) async {
     final user = await _ref.read(authServiceProvider).signUp(email, password);
-    await _ref.read(profileServiceProvider).save(
-      user.id,
-      withoutNulls({
-        'email': user.email,
-        'first_name': firstName,
-        'last_name': lastName.isEmpty ? null : lastName,
-        ..._profileDefaults,
-      }),
-    );
+    await _ref
+        .read(profileServiceProvider)
+        .save(
+          user.id,
+          withoutNulls({
+            'email': user.email,
+            'first_name': firstName,
+            'last_name': lastName.isEmpty ? null : lastName,
+            ..._profileDefaults,
+          }),
+        );
   }
 
   Future<void> signInWithGoogle() async {
@@ -31,15 +33,17 @@ class AuthActions {
     final first = parts.first;
     final rest = parts.skip(1).join(' ');
     // Si ya tenía ficha (por ejemplo la de la web) no se toca.
-    await _ref.read(profileServiceProvider).ensure(
-      result.user.id,
-      withoutNulls({
-        'email': result.user.email,
-        'first_name': first.isEmpty ? null : first,
-        'last_name': rest.isEmpty ? null : rest,
-        ..._profileDefaults,
-      }),
-    );
+    await _ref
+        .read(profileServiceProvider)
+        .ensure(
+          result.user.id,
+          withoutNulls({
+            'email': result.user.email,
+            'first_name': first.isEmpty ? null : first,
+            'last_name': rest.isEmpty ? null : rest,
+            ..._profileDefaults,
+          }),
+        );
   }
 
   Future<void> sendPasswordReset(String email) => _ref.read(authServiceProvider).sendPasswordReset(email);

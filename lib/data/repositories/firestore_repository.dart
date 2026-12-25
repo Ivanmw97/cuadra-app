@@ -3,7 +3,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../domain/models/account.dart';
 import '../../domain/models/budget.dart';
 import '../../domain/models/category.dart';
+import '../../domain/models/debt.dart';
 import '../../domain/models/entity.dart';
+import '../../domain/models/goal.dart';
 import '../../domain/models/movement.dart';
 import 'repository.dart';
 
@@ -13,8 +15,7 @@ class FirestoreRepository<T extends Entity> implements Repository<T> {
   final CollectionReference<Map<String, dynamic>> _collection;
   final DocCodec<T> _codec;
 
-  List<T> _decode(QuerySnapshot<Map<String, dynamic>> snapshot) =>
-      snapshot.docs.map((doc) => _codec.fromMap(doc.id, doc.data())).toList();
+  List<T> _decode(QuerySnapshot<Map<String, dynamic>> snapshot) => snapshot.docs.map((doc) => _codec.fromMap(doc.id, doc.data())).toList();
 
   @override
   Stream<List<T>> watch() => _collection.snapshots().map(_decode);
@@ -57,6 +58,7 @@ Repositories firestoreRepositories(String userId, [FirebaseFirestore? firestore]
     categories: FirestoreRepository(col('categories'), Category.codec),
     budgets: FirestoreRepository(col('budgets'), Budget.codec),
     recurring: FirestoreRepository(col('recurring'), RawDoc.codec),
-    debts: FirestoreRepository(col('debts'), RawDoc.codec),
+    debts: FirestoreRepository(col('debts'), Debt.codec),
+    goals: FirestoreRepository(col('goals'), Goal.codec),
   );
 }

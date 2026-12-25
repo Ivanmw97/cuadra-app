@@ -21,9 +21,9 @@ class FirestoreProfileService implements ProfileService {
 
   @override
   Stream<ProfileData?> watch(String userId) => _doc(userId).snapshots().map((snapshot) {
-        final data = snapshot.data();
-        return data == null ? null : ProfileData.fromMap(data);
-      });
+    final data = snapshot.data();
+    return data == null ? null : ProfileData.fromMap(data);
+  });
 
   @override
   Future<void> save(String userId, Map<String, Object?> patch) =>
