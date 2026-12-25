@@ -1,6 +1,6 @@
 # Modelo de Firestore (compartido con la web)
 
-Proyecto `cuadra-d5387`. Autenticación con correo y Google. Todo cuelga de `users/{uid}`.
+Autenticación con correo y Google. Los datos personales cuelgan de `users/{uid}`; los espacios compartidos, de la colección raíz `spaces`. La configuración del proyecto de Firebase está en [firebase.md](firebase.md).
 
 ## Reglas generales
 
@@ -39,9 +39,19 @@ Saldo de una cuenta = `initialCents` + suma de `cashDelta` de sus movimientos (i
 
 `categoryId`, `limitCents`. Un límite mensual por categoría que se repite cada mes.
 
-## Colecciones que la móvil solo lee o repunta
+## `users/{uid}/debts`, `goals` y `recurring`
 
-`recurring` (gastos fijos) y `debts` (deudas): la móvil no las edita; al borrar una cuenta solo cambia su `accountId`.
+- `debts`: tarjetas de crédito y préstamos (`kind`, `balanceCents`, `limitCents`, `minPaymentCents`, `dueDay`, `lender`, `skin`, `plans` de financiación, `closedThrough`).
+- `goals`: metas de ahorro (`name`, `targetCents`, `savedCents`, `monthlyCents`, `contribDay`, `skin`, `icon`).
+- `recurring` (gastos fijos): la móvil aún no los edita; al borrar una cuenta solo cambia su `accountId`.
+
+## `spaces/{id}` (espacios compartidos)
+
+`name`, `ownerId`, `memberIds`, `members` (mapa `uid → {name, email}`), `invitedEmails` (en minúsculas), `skin`, `icon`, `kind` (`ongoing` o `project`).
+
+Subcolección `spaces/{id}/expenses`: `description`, `amountCents`, `paidBy`, `date`, `split` (mapa `uid → céntimos`, suma exactamente `amountCents`), `status` (`pending`, `paid` o `settled`), `notes` y, si es un pago entre miembros, `payment` (`to` y `state`: `proposed`, `accepted` o `rejected`).
+
+Un movimiento personal enlazado a un gasto compartido lleva `spaceId` y `spaceExpenseId`.
 
 ## Qué cuenta como ingreso o gasto
 
