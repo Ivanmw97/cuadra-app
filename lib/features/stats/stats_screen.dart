@@ -6,6 +6,8 @@ import '../../core/format/dates.dart';
 import '../../core/format/money.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/ui/icons.dart';
+import '../../core/ui/motion.dart';
 import '../../core/ui/page.dart';
 import '../../core/ui/widgets.dart';
 import '../../domain/logic/accounts.dart';
@@ -60,19 +62,33 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
             label: 'Cuenta',
             hideLabel: true,
             value: viewAccount?.id ?? AccountViewNotifier.all,
-            options: [const AppOption(AccountViewNotifier.all, 'Todas las cuentas'), for (final a in activeAccounts) AppOption(a.id, a.name)],
+            options: [
+              const AppOption(AccountViewNotifier.all, 'Todas las cuentas'),
+              for (final a in activeAccounts) AppOption(a.id, a.name),
+            ],
             onChanged: (id) => ref.read(accountViewProvider.notifier).select(id),
           ),
         AppCard(
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _Line(label: 'Ingresos', value: '+${formatMoney(income)}', color: c.accent),
-              const SizedBox(height: 10),
-              _Line(label: 'Gastos', value: '−${formatMoney(expense)}', color: c.neg),
-              Divider(height: 28, color: c.line),
-              _Line(label: 'Ahorrado', value: formatSigned(saved), color: saved < 0 ? c.neg : c.ink, big: true),
-              const SizedBox(height: 4),
-              Align(alignment: Alignment.centerRight, child: Text(income > 0 ? '$rate % de tus ingresos' : 'Sin ingresos en este periodo', style: TextStyle(fontSize: 13, color: c.muted))),
+              Text('Ahorrado', style: TextStyle(fontSize: 13, color: c.muted)),
+              const SizedBox(height: 2),
+              CountUp(
+                value: saved,
+                builder: (_, v) => FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    formatSigned(v),
+                    style: displayStyle(30, weight: FontWeight.w600, color: saved < 0 ? c.neg : c.ink),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text('Ingresos +${formatMoney(income)} · Gastos −${formatMoney(expense)}', style: TextStyle(fontSize: 13, color: c.muted)),
+              const SizedBox(height: 2),
+              Text(income > 0 ? '$rate % de tus ingresos' : 'Sin ingresos en este periodo', style: TextStyle(fontSize: 13, color: c.muted)),
             ],
           ),
         ),
@@ -83,20 +99,32 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
               const SectionTitle('Ingresos y gastos por mes'),
               const SizedBox(height: 16),
               if (!hasData)
-                const EmptyState(icon: Icons.bar_chart, title: 'Sin datos en este periodo', text: 'Cuando registres movimientos verás aquí cómo evolucionan.')
+                const EmptyState(
+                  icon: Icons.bar_chart,
+                  title: 'Sin datos en este periodo',
+                  text: 'Cuando registres movimientos verás aquí cómo evolucionan.',
+                )
               else ...[
-                GroupedBarsChart(
-                  groups: [for (final p in points) BarGroup(label: shortMonthName(p.month), first: p.income / 100, second: p.expense / 100)],
-                  firstColor: c.accent,
-                  secondColor: c.neg,
+                DrawIn(
+                  builder: (context, progress) => DrawClip(
+                    progress: progress,
+                    child: GroupedBarsChart(
+                      groups: [
+                        for (final p in points) BarGroup(label: shortMonthName(p.month), first: p.income / 100, second: p.expense / 100),
+                      ],
+                      firstColor: c.accent,
+                      secondColor: c.ink,
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 20,
+                  runSpacing: 6,
                   children: [
                     _Legend(color: c.accent, label: 'Ingresos'),
-                    const SizedBox(width: 20),
-                    _Legend(color: c.neg, label: 'Gastos'),
+                    _Legend(color: c.ink, label: 'Gastos'),
                   ],
                 ),
               ],
@@ -120,7 +148,16 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                       children: [
                         Row(
                           children: [
-                            CategoryDot(row.color),
+                            Container(
+                              width: 32,
+                              height: 32,
+                              decoration: BoxDecoration(color: c.accentSoft, borderRadius: BorderRadius.circular(11)),
+                              child: Icon(
+                                iconData(iconIdFor(categories.where((cat) => cat.id == row.categoryId).firstOrNull)),
+                                size: 17,
+                                color: c.accent,
+                              ),
+                            ),
                             const SizedBox(width: 10),
                             Expanded(child: Text(row.name, overflow: TextOverflow.ellipsis)),
                             Text('${(row.cents / totalSpent * 100).round()} %', style: TextStyle(color: c.muted)),
@@ -129,41 +166,13 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                           ],
                         ),
                         const SizedBox(height: 8),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(99),
-                          child: LinearProgressIndicator(
-                            value: (row.cents / totalSpent).clamp(0.0, 1.0),
-                            minHeight: 6,
-                            color: c.category(row.color),
-                            backgroundColor: c.line,
-                          ),
-                        ),
+                        AppProgressBar(percent: (row.cents / totalSpent * 100).clamp(0.0, 100.0)),
                       ],
                     ),
                   ),
             ],
           ),
         ),
-      ],
-    );
-  }
-}
-
-class _Line extends StatelessWidget {
-  const _Line({required this.label, required this.value, required this.color, this.big = false});
-
-  final String label;
-  final String value;
-  final Color color;
-  final bool big;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Row(
-      children: [
-        Expanded(child: Text(label, style: TextStyle(color: c.muted, fontSize: big ? 15 : 14))),
-        Text(value, style: displayStyle(big ? 24 : 18, color: color)),
       ],
     );
   }
@@ -177,11 +186,15 @@ class _Legend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(width: 10, height: 10, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3))),
-          const SizedBox(width: 6),
-          Text(label, style: TextStyle(fontSize: 13, color: context.colors.muted)),
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(
+        width: 10,
+        height: 10,
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3)),
+      ),
+      const SizedBox(width: 6),
+      Text(label, style: TextStyle(fontSize: 13, color: context.colors.muted)),
+    ],
+  );
 }

@@ -6,6 +6,8 @@ import '../../core/format/dates.dart';
 import '../../core/format/money.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/charts/charts.dart';
+import '../../core/ui/icons.dart';
 import '../../core/ui/overlays.dart';
 import '../../core/ui/page.dart';
 import '../../core/ui/widgets.dart';
@@ -18,10 +20,10 @@ import '../../providers/actions.dart';
 import '../../providers/providers.dart';
 
 Tone _tone(BudgetTone tone) => switch (tone) {
-      BudgetTone.good => Tone.good,
-      BudgetTone.warn => Tone.warn,
-      BudgetTone.bad => Tone.bad,
-    };
+  BudgetTone.good => Tone.good,
+  BudgetTone.warn => Tone.warn,
+  BudgetTone.bad => Tone.bad,
+};
 
 class BudgetsScreen extends ConsumerStatefulWidget {
   const BudgetsScreen({super.key});
@@ -55,23 +57,46 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
     final used = rows.fold<int>(0, (sum, r) => sum + r.spent);
     final available = planned - used;
 
+    final percent = planned > 0 ? (used / planned * 100) : 0.0;
+    final ringTone = percent >= 100 ? c.neg : (percent >= 80 ? c.warn : c.accent);
+
     return PageScaffold(
       title: 'Presupuestos',
-      subtitle: 'Un límite mensual por categoría',
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openForm(context),
-        icon: const Icon(Icons.add),
-        label: const Text('Nuevo presupuesto'),
-      ),
+      trailing: RoundButton(icon: Icons.add, tooltip: 'Nuevo presupuesto', primary: true, onTap: () => _openForm(context)),
       children: [
-        Align(alignment: Alignment.centerLeft, child: MonthPicker(month: _month, onChanged: (month) => setState(() => _month = month))),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: MonthPicker(month: _month, onChanged: (month) => setState(() => _month = month)),
+        ),
         if (budgets.isNotEmpty)
           AppCard(
+            padding: const EdgeInsets.all(20),
             child: Row(
               children: [
-                _Summary(label: 'Presupuestado', value: formatMoney(planned)),
-                _Summary(label: 'Gastado', value: formatMoney(used)),
-                _Summary(label: 'Disponible', value: formatSigned(available), color: available < 0 ? c.neg : c.accent),
+                ProgressRing(
+                  percent: percent,
+                  color: ringTone,
+                  size: 120,
+                  stroke: 12,
+                  child: Text('${percent.round()} %', style: displayStyle(26, weight: FontWeight.w600)),
+                ),
+                const SizedBox(width: 20),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${formatMoney(used)} de ${formatMoney(planned)}',
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        available >= 0 ? 'Quedan ${formatMoney(available)}' : 'Te has pasado ${formatMoney(-available)}',
+                        style: TextStyle(fontSize: 13, color: available >= 0 ? c.muted : c.neg),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
@@ -86,27 +111,51 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
         for (final row in rows)
           AppCard(
             onTap: () => _openForm(context, editing: row.budget),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(
                   children: [
-                    CategoryDot(row.category?.color ?? 0),
-                    const SizedBox(width: 10),
-                    Expanded(child: Text(row.category?.name ?? 'Categoría borrada', overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16))),
-                    ToneChip(row.status.label, tone: _tone(row.status.tone)),
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(color: c.accentSoft, borderRadius: BorderRadius.circular(14)),
+                      child: Icon(iconData(iconIdFor(row.category)), size: 20, color: c.accent),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        row.category?.name ?? 'Categoría borrada',
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '${formatMoney(row.spent)} / ${formatMoney(row.budget.limitCents)}',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: row.status.remainingCents < 0 ? c.neg : c.muted,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
-                const SizedBox(height: 14),
-                Text(formatMoney(row.spent), style: displayStyle(24)),
-                Text('de ${formatMoney(row.budget.limitCents)}', style: TextStyle(color: c.muted, fontSize: 13)),
                 const SizedBox(height: 12),
                 AppProgressBar(percent: row.status.percent.toDouble(), tone: _tone(row.status.tone)),
-                const SizedBox(height: 8),
-                Text(
-                  row.status.remainingCents >= 0 ? 'Te quedan ${formatMoney(row.status.remainingCents)} (${row.status.percent} %)' : 'Te has pasado ${formatMoney(-row.status.remainingCents)} (${row.status.percent} %)',
-                  style: TextStyle(color: row.status.remainingCents >= 0 ? c.muted : c.neg, fontSize: 13),
-                ),
+                if (row.status.tone != BudgetTone.good) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: ToneChip(row.status.label, tone: _tone(row.status.tone)),
+                  ),
+                ],
               ],
             ),
           ),
@@ -119,29 +168,6 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
       context,
       title: editing == null ? 'Nuevo presupuesto' : 'Editar presupuesto',
       builder: (context) => _BudgetForm(editing: editing),
-    );
-  }
-}
-
-class _Summary extends StatelessWidget {
-  const _Summary({required this.label, required this.value, this.color});
-
-  final String label;
-  final String value;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: TextStyle(fontSize: 12, color: c.muted)),
-          const SizedBox(height: 4),
-          FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: displayStyle(18, color: color))),
-        ],
-      ),
     );
   }
 }
@@ -184,8 +210,8 @@ class _BudgetFormState extends ConsumerState<_BudgetForm> {
     final String? error = _categoryId == null
         ? 'Elige una categoría.'
         : cents == null || cents <= 0
-            ? 'Escribe un límite mayor que 0.'
-            : null;
+        ? 'Escribe un límite mayor que 0.'
+        : null;
     setState(() => _error = error);
     if (error != null || cents == null) return;
 
@@ -242,10 +268,7 @@ class _BudgetFormState extends ConsumerState<_BudgetForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (editing == null && available.isEmpty)
-          const Padding(
-            padding: EdgeInsets.only(bottom: 14),
-            child: Text('Todas tus categorías de gasto ya tienen presupuesto.'),
-          )
+          const Padding(padding: EdgeInsets.only(bottom: 14), child: Text('Todas tus categorías de gasto ya tienen presupuesto.'))
         else
           AppSelect<String>(
             label: 'Categoría',
@@ -268,7 +291,13 @@ class _BudgetFormState extends ConsumerState<_BudgetForm> {
           runSpacing: 8,
           alignment: WrapAlignment.end,
           children: [
-            if (editing != null) AppButton(label: _confirmingDelete ? 'Confirmar borrado' : 'Borrar', kind: ButtonKind.danger, icon: Icons.delete_outline, onPressed: _saving ? null : _delete),
+            if (editing != null)
+              AppButton(
+                label: _confirmingDelete ? 'Confirmar borrado' : 'Borrar',
+                kind: ButtonKind.danger,
+                icon: Icons.delete_outline,
+                onPressed: _saving ? null : _delete,
+              ),
             AppButton(label: 'Cancelar', kind: ButtonKind.ghost, onPressed: () => Navigator.of(context).pop()),
             AppButton(label: 'Guardar', onPressed: _save, loading: _saving),
           ],
