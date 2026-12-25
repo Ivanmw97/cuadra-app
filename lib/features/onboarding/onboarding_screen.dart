@@ -65,12 +65,16 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         final cents = _balance.text.trim().isEmpty ? 0 : parseSignedMoney(_balance.text);
         if (main != null && cents != null) {
           final bank = resolveBank(choice: _bankChoice, other: _bankOther.text);
-          await ref.read(accountActionsProvider).update(main.copyWith(
-                name: _accountName.text.trim().isEmpty ? main.name : _accountName.text.trim(),
-                bank: () => bank,
-                initialCents: cents,
-                initialSet: true,
-              ));
+          await ref
+              .read(accountActionsProvider)
+              .update(
+                main.copyWith(
+                  name: _accountName.text.trim().isEmpty ? main.name : _accountName.text.trim(),
+                  bank: () => bank,
+                  initialCents: cents,
+                  initialSet: true,
+                ),
+              );
         }
         final categoryActions = ref.read(categoryActionsProvider);
         for (final id in _removed) {
@@ -153,7 +157,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
               child: Row(
                 children: [
-                  if (_step > 0) AppButton(label: 'Atrás', kind: ButtonKind.ghost, onPressed: _saving ? null : () => setState(() => _step--)),
+                  if (_step > 0)
+                    AppButton(label: 'Atrás', kind: ButtonKind.ghost, onPressed: _saving ? null : () => setState(() => _step--)),
                   const Spacer(),
                   AppButton(label: _step == _steps - 1 ? 'Empezar' : 'Siguiente', onPressed: _next, loading: _saving),
                 ],
@@ -181,39 +186,40 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   Widget _profileStep() => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _title('Te damos la bienvenida', 'Empezamos por lo básico. Cómo quieres que te llamemos.'),
-          AppField(controller: _alias, label: 'Tu nombre o alias', hint: 'Ej. Iván', textCapitalization: TextCapitalization.words),
-        ],
-      );
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _title('Te damos la bienvenida', 'Empezamos por lo básico. Cómo quieres que te llamemos.'),
+      AppField(controller: _alias, label: 'Tu nombre o alias', hint: 'Ej. Iván', textCapitalization: TextCapitalization.words),
+    ],
+  );
 
   Widget _accountStep() => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _title('Tu cuenta principal', 'Aquí se apuntarán tus movimientos por defecto. Podrás añadir más cuentas luego.'),
-          AppField(controller: _accountName, label: 'Nombre de la cuenta'),
-          const SizedBox(height: 14),
-          AppSelect<String>(
-            label: 'Banco',
-            value: _bankChoice,
-            options: [const AppOption('', 'Sin banco'), for (final bank in banks) AppOption(bank, bank), const AppOption(otherBank, 'Otro (escribirlo)')],
-            onChanged: (value) => setState(() => _bankChoice = value),
-          ),
-          if (_bankChoice == otherBank) ...[
-            const SizedBox(height: 14),
-            AppField(controller: _bankOther, label: '¿Qué banco?'),
-          ],
-          const SizedBox(height: 14),
-          AppField(
-            controller: _balance,
-            label: 'Saldo actual (€)',
-            hint: '0,00',
-            keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-            error: _error,
-          ),
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _title('Tu cuenta principal', 'Aquí se apuntarán tus movimientos por defecto. Podrás añadir más cuentas luego.'),
+      AppField(controller: _accountName, label: 'Nombre de la cuenta'),
+      const SizedBox(height: 14),
+      AppSelect<String>(
+        label: 'Banco',
+        value: _bankChoice,
+        options: [
+          const AppOption('', 'Sin banco'),
+          for (final bank in banks) AppOption(bank, bank),
+          const AppOption(otherBank, 'Otro (escribirlo)'),
         ],
-      );
+        onChanged: (value) => setState(() => _bankChoice = value),
+      ),
+      if (_bankChoice == otherBank) ...[const SizedBox(height: 14), AppField(controller: _bankOther, label: '¿Qué banco?')],
+      const SizedBox(height: 14),
+      AppField(
+        controller: _balance,
+        label: 'Saldo actual (€)',
+        hint: '0,00',
+        keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+        error: _error,
+      ),
+    ],
+  );
 
   Widget _categoriesStep() {
     final c = context.colors;
@@ -253,7 +259,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _title('Tus categorías', 'Quita las que no vayas a usar. Siempre te queda al menos una de cada tipo y podrás crear más en Ajustes.'),
+        _title(
+          'Tus categorías',
+          'Quita las que no vayas a usar. Siempre te queda al menos una de cada tipo y podrás crear más en Ajustes.',
+        ),
         group('Gastos', MovementType.expense),
         const SizedBox(height: 20),
         group('Ingresos', MovementType.income),

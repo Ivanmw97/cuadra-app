@@ -23,42 +23,39 @@ class CategoriesScreen extends ConsumerWidget {
     final incomes = categories.where((cat) => cat.type == MovementType.income).toList();
 
     Widget group(String title, List<Category> list) => AppCard(
-          padding: EdgeInsets.zero,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(padding: const EdgeInsets.fromLTRB(18, 16, 18, 4), child: SectionTitle(title)),
-              if (list.isEmpty) Padding(padding: const EdgeInsets.fromLTRB(18, 8, 18, 18), child: Text('Sin categorías.', style: TextStyle(color: c.muted))),
-              for (final cat in list)
-                ListTile(
-                  leading: IconBadge(icon: iconIdFor(cat), color: cat.color, size: 36),
-                  title: Text(cat.name),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _openForm(context, editing: cat),
-                ),
-            ],
-          ),
-        );
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(padding: const EdgeInsets.fromLTRB(18, 16, 18, 4), child: SectionTitle(title)),
+          if (list.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
+              child: Text('Sin categorías.', style: TextStyle(color: c.muted)),
+            ),
+          for (final cat in list)
+            ListTile(
+              leading: IconBadge(icon: iconIdFor(cat), color: cat.color, size: 36),
+              title: Text(cat.name),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _openForm(context, editing: cat),
+            ),
+        ],
+      ),
+    );
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Categorías')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openForm(context),
-        icon: const Icon(Icons.add),
-        label: const Text('Nueva categoría'),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-        children: [group('Gastos', expenses), const SizedBox(height: 14), group('Ingresos', incomes)],
-      ),
+    return PageScaffold(
+      title: 'Categorías',
+      trailing: RoundButton(icon: Icons.add, tooltip: 'Nueva categoría', primary: true, onTap: () => _openForm(context)),
+      children: [group('Gastos', expenses), group('Ingresos', incomes)],
     );
   }
 
   Future<void> _openForm(BuildContext context, {Category? editing}) => showAppSheet<void>(
-        context,
-        title: editing == null ? 'Nueva categoría' : 'Editar categoría',
-        builder: (_) => _CategoryForm(editing: editing),
-      );
+    context,
+    title: editing == null ? 'Nueva categoría' : 'Editar categoría',
+    builder: (_) => _CategoryForm(editing: editing),
+  );
 }
 
 class _CategoryForm extends ConsumerStatefulWidget {
@@ -104,8 +101,8 @@ class _CategoryFormState extends ConsumerState<_CategoryForm> {
     final String? error = name.isEmpty
         ? 'Escribe un nombre.'
         : categories.any((cat) => cat.id != editing?.id && cat.type == _type && cat.name.toLowerCase() == name.toLowerCase())
-            ? 'Ya existe una categoría con ese nombre.'
-            : null;
+        ? 'Ya existe una categoría con ese nombre.'
+        : null;
     setState(() => _error = error);
     if (error != null) return;
 
@@ -185,7 +182,13 @@ class _CategoryFormState extends ConsumerState<_CategoryForm> {
           runSpacing: 8,
           alignment: WrapAlignment.end,
           children: [
-            if (canDelete) AppButton(label: _confirmingDelete ? 'Confirmar borrado' : 'Borrar', kind: ButtonKind.danger, icon: Icons.delete_outline, onPressed: _saving ? null : _delete),
+            if (canDelete)
+              AppButton(
+                label: _confirmingDelete ? 'Confirmar borrado' : 'Borrar',
+                kind: ButtonKind.danger,
+                icon: Icons.delete_outline,
+                onPressed: _saving ? null : _delete,
+              ),
             AppButton(label: 'Cancelar', kind: ButtonKind.ghost, onPressed: () => Navigator.of(context).pop()),
             AppButton(label: 'Guardar', onPressed: _save, loading: _saving),
           ],
