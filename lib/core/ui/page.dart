@@ -223,24 +223,26 @@ class BottomFade extends StatelessWidget {
   Widget build(BuildContext context) {
     // Solo hay fundido si hay barra flotante debajo: sin ella (o con una barra propia de la pantalla) sería una franja suelta sobre el contenido.
     // Con el teclado abierto la pantalla se acorta y el fundido caería en mitad del contenido: solo se pinta con la barra a la vista.
-    if (!enabled || !NavPresence.of(context) || MediaQuery.viewInsetsOf(context).bottom > 0) return child;
+    // El contenido va siempre en el mismo sitio del árbol: si cambiara de padre al abrirse el teclado, los campos de texto perderían el foco.
+    final show = enabled && NavPresence.of(context) && MediaQuery.viewInsetsOf(context).bottom == 0;
     final bg = Theme.of(context).scaffoldBackgroundColor;
     return Stack(
       children: [
         Positioned.fill(child: child),
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: navBottom(context) + navHeight,
-          height: 32,
-          child: IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [bg.withValues(alpha: 0), bg]),
+        if (show)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: navBottom(context) + navHeight,
+            height: 32,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [bg.withValues(alpha: 0), bg]),
+                ),
               ),
             ),
           ),
-        ),
       ],
     );
   }

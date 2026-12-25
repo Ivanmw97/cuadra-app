@@ -62,6 +62,8 @@ class _MovementFormState extends ConsumerState<MovementForm> {
   bool _saving = false;
   bool _confirmingDelete = false;
   final _errors = <String, String>{};
+  // El teclado numérico propio se aparta mientras se escribe en el campo de descripción.
+  bool _typing = false;
 
   Movement? get _editing => widget.editing;
 
@@ -70,6 +72,7 @@ class _MovementFormState extends ConsumerState<MovementForm> {
   @override
   void initState() {
     super.initState();
+    _descriptionFocus.addListener(_onFocusChange);
     final editing = _editing;
     if (editing != null) {
       _amount.text = moneyInput(editing.amountCents);
@@ -83,8 +86,13 @@ class _MovementFormState extends ConsumerState<MovementForm> {
   void dispose() {
     _amount.dispose();
     _description.dispose();
+    _descriptionFocus.removeListener(_onFocusChange);
     _descriptionFocus.dispose();
     super.dispose();
+  }
+
+  void _onFocusChange() {
+    if (_typing != _descriptionFocus.hasFocus) setState(() => _typing = _descriptionFocus.hasFocus);
   }
 
   String? _resolvedAccount() {
@@ -463,36 +471,46 @@ class _MovementFormState extends ConsumerState<MovementForm> {
       );
     }
 
-    // En la hoja del shell todo debe caber sin scroll: el teclado numérico reparte el alto que sobra y Guardar queda fijo abajo.
+    // El árbol es el mismo con el teclado abierto y cerrado: si el campo de descripción cambiara de padre al aparecer el teclado, Flutter lo
+    // recrearía, perdería el foco y el sistema cerraría el teclado al instante. Solo cambia el contenido de la zona del teclado numérico.
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     final footerPadding = EdgeInsets.only(top: shortScreen ? 8 : 12, bottom: keyboardOpen ? 12 : widget.bottomReserve);
-    return LayoutBuilder(
-      builder: (context, box) {
-        final compact = box.maxHeight < 520;
-        final scrolls = keyboardOpen || !widget.expandKeypad;
-        final body = Column(
-          mainAxisSize: scrolls ? MainAxisSize.min : MainAxisSize.max,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ...upper,
-            if (hasKeypad && !keyboardOpen) ...[
-              SizedBox(height: compact ? 6 : 10),
-              if (scrolls) _Keypad(onKey: _key) else Expanded(child: _Keypad(onKey: _key, expand: true)),
-            ],
-          ],
-        );
-        // El cuerpo se desplaza si hace falta; Guardar queda fijo abajo.
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(child: scrolls ? SingleChildScrollView(child: body) : body),
-            Padding(
-              padding: footerPadding,
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: footer),
-            ),
-          ],
-        );
-      },
+    // Cuerpo y teclado numérico se desplazan solo si no caben; Guardar queda fijo abajo.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final gap = box.maxHeight < 500 ? 6.0 : 10.0;
+              final Widget keypadArea = !hasKeypad || _typing
+                  ? const SizedBox.shrink(key: ValueKey('keypad-hidden'))
+                  : Padding(
+                      key: const ValueKey('keypad'),
+                      padding: EdgeInsets.only(top: gap),
+                      child: widget.expandKeypad
+                          ? _Keypad(onKey: _key, expand: true, gap: gap)
+                          : Align(
+                              alignment: Alignment.topCenter,
+                              child: _Keypad(onKey: _key, gap: gap),
+                            ),
+                    );
+              return CustomScrollView(
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: upper),
+                  ),
+                  SliverFillRemaining(hasScrollBody: false, child: keypadArea),
+                ],
+              );
+            },
+          ),
+        ),
+        Padding(
+          padding: footerPadding,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: footer),
+        ),
+      ],
     );
   }
 }
@@ -584,11 +602,12 @@ class _Chip extends StatelessWidget {
 }
 
 class _Keypad extends StatelessWidget {
-  const _Keypad({required this.onKey, this.expand = false});
+  const _Keypad({required this.onKey, this.expand = false, this.gap = 10});
 
   final ValueChanged<String> onKey;
   // Con `expand` las filas se reparten el alto que haya, hasta 56 px por tecla.
   final bool expand;
+  final double gap;
 
   static const _keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', '⌫'];
 
@@ -620,44 +639,37 @@ class _Keypad extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!expand) {
-      return GridView.count(
-        crossAxisCount: 3,
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
-        childAspectRatio: 2.4,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        children: [for (final key in _keys) _key(context, key)],
-      );
-    }
-    return LayoutBuilder(
-      builder: (context, box) {
-        final gap = box.maxHeight < 200 ? 6.0 : 10.0;
-        final rowHeight = ((box.maxHeight - gap * 3) / 4).clamp(0.0, 56.0);
-        return Align(
-          alignment: Alignment.topCenter,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var row = 0; row < 4; row++) ...[
-                if (row > 0) SizedBox(height: gap),
-                SizedBox(
-                  height: rowHeight,
-                  child: Row(
-                    children: [
-                      for (var col = 0; col < 3; col++) ...[
-                        if (col > 0) SizedBox(width: gap),
-                        Expanded(child: _key(context, _keys[row * 3 + col])),
-                      ],
-                    ],
+    // Sin LayoutBuilder ni GridView: la zona del teclado vive en un sliver que mide con medidas intrínsecas, que ellos no admiten.
+    Widget rows({required bool tall}) => Column(
+      mainAxisSize: tall ? MainAxisSize.max : MainAxisSize.min,
+      children: [
+        for (var row = 0; row < 4; row++) ...[
+          if (row > 0) SizedBox(height: gap),
+          () {
+            final cells = Row(
+              children: [
+                for (var col = 0; col < 3; col++) ...[
+                  if (col > 0) SizedBox(width: gap),
+                  Expanded(
+                    child: tall
+                        ? _key(context, _keys[row * 3 + col])
+                        : AspectRatio(aspectRatio: 2.4, child: _key(context, _keys[row * 3 + col])),
                   ),
-                ),
+                ],
               ],
-            ],
-          ),
-        );
-      },
+            );
+            return tall ? Expanded(child: cells) : cells;
+          }(),
+        ],
+      ],
+    );
+    if (!expand) return rows(tall: false);
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: 4 * 56 + 3 * gap),
+        child: rows(tall: true),
+      ),
     );
   }
 }
