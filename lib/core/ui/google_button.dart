@@ -14,10 +14,11 @@ const _googleGlyph =
     '</svg>';
 
 class GoogleButton extends StatelessWidget {
-  const GoogleButton({super.key, required this.label, required this.onPressed});
+  const GoogleButton({super.key, required this.label, required this.onPressed, this.height = 56});
 
   final String label;
   final VoidCallback? onPressed;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
@@ -25,13 +26,13 @@ class GoogleButton extends StatelessWidget {
     return Pressable(
       enabled: onPressed != null,
       child: Material(
-        color: Colors.white,
+        color: c.surface,
         shape: StadiumBorder(side: BorderSide(color: c.line, width: 1.5)),
         child: InkWell(
           customBorder: const StadiumBorder(),
           onTap: onPressed,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 56),
+            constraints: BoxConstraints(minHeight: height),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -41,7 +42,7 @@ class GoogleButton extends StatelessWidget {
                   child: Text(
                     label,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF14201A)),
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.ink),
                   ),
                 ),
               ],

@@ -1,301 +1,350 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/ui/motion.dart';
+import '../../core/ui/nav_metrics.dart';
+import '../../providers/providers.dart';
+import 'auth_intro_policy.dart';
+import 'auth_layout.dart';
 
-const _mint = Color(0xFF9FE3C8);
-const _panelCurve = Cubic(.7, 0, .2, 1);
-const _letterCurve = Cubic(.2, .8, .2, 1);
-const _popCurve = Cubic(.34, 1.4, .64, 1);
+// Pantalla de carga nativa, medida sobre assets/brand/splash_logo_512.png: lienzo de 128 dp (512 px) centrado, con cuatro cuadrados de 93 px,
+// separados 28 px y de radio ~29 px. Los cuadrados se pintan en vez de cargar la imagen para que el primer fotograma de Flutter no espere a decodificarla.
+const splashGreen = Color(0xFF0B4A37);
+const splashCanvas = 128.0;
+const _splashSide = 93 / 512 * splashCanvas;
+const _splashGap = 28 / 512 * splashCanvas;
+const _splashRadius = 29 / 512 * splashCanvas;
+const splashLogoSize = 2 * _splashSide + _splashGap;
 
-const introLength = Duration(milliseconds: 4100);
+// Línea de tiempo de la intro, en milisegundos de un único controlador.
+const introMillis = 1400;
+const _holdEnd = 200;
+const _travelEnd = 800;
+const _wordStart = 700;
+const _wordEnd = 900;
 
-// Instante (en segundos) en que cada bloque del formulario empieza a subir.
-const formStartSeconds = 3.0;
+const _markSize = 34.0;
+const _finalSide = _markSize * 19 / 44;
+const _finalGap = _markSize - 2 * _finalSide;
 
-double _seg(double t, double start, double length, [Curve curve = Curves.linear]) =>
-    curve.transform(((t - start) / length).clamp(0.0, 1.0));
-
-// Cabecera verde del acceso. Con `playing` repite la secuencia completa (panel a pantalla completa que se encoge hasta la cabecera);
-// sin ella se muestra directamente el estado final.
-class AuthHeader extends StatelessWidget {
-  const AuthHeader({super.key, required this.animation, required this.height, this.tagline = 'Tus cuentas, claras.'});
-
-  final Animation<double> animation;
-  final double height;
-  final String tagline;
+// Fondo verde y logo centrados: lo mismo que pinta el sistema antes de que arranque Flutter.
+class SplashFrame extends StatelessWidget {
+  const SplashFrame({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final media = MediaQuery.of(context);
-    final size = media.size;
-    final double top = 62.0 + math.max<double>(0, media.padding.top - 24);
-    final reduced = motionOff(context);
-    return AnimatedBuilder(
-      animation: animation,
-      builder: (context, _) {
-        final t = reduced ? introLength.inMilliseconds / 1000 : animation.value * introLength.inMilliseconds / 1000;
-        final shrink = _seg(t, 1.9, 1.1, _panelCurve);
-        final panelHeight = ui.lerpDouble(size.height, height, shrink)!;
-        final radius = 44 * shrink;
-        final center = Offset(size.width / 2, size.height * 0.355);
-        // El logo empieza centrado y 1,6 veces más grande, y viaja a su sitio con el panel.
-        final from = Offset(center.dx - (28 + 88), center.dy - (top + 22));
-        final move = Offset.lerp(from, Offset.zero, shrink)!;
-        final scale = ui.lerpDouble(1.6, 1, shrink)!;
-
-        return Stack(
-          children: [
-            Positioned(
-              left: 0,
-              right: 0,
-              top: 0,
-              height: panelHeight,
-              child: ClipRRect(
-                borderRadius: BorderRadius.vertical(bottom: Radius.circular(radius)),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: const Alignment(-0.6, -1),
-                      end: const Alignment(0.6, 1),
-                      colors: c.heroGradient,
-                      stops: const [0, 0.55, 1],
-                    ),
-                  ),
-                  child: Stack(
-                    clipBehavior: Clip.hardEdge,
-                    children: [
-                      Positioned(
-                        right: -60,
-                        top: -60,
-                        child: Container(
-                          width: 220,
-                          height: 220,
-                          decoration: const BoxDecoration(color: Color(0x12FFFFFF), shape: BoxShape.circle),
-                        ),
-                      ),
-                      if (!reduced) ...[
-                        for (final delay in const [0.7, 1.1, 1.5]) _Ring(t: t, delay: delay, left: size.width / 2 - 60),
-                        for (final coin in _coins) _Coin(t: t, coin: coin),
-                      ],
-                      Positioned(
-                        left: 0,
-                        top: 150,
-                        width: size.width,
-                        height: 120,
-                        child: CustomPaint(painter: _CurvePainter(_seg(t, 2.7, 1.1, const Cubic(.4, 0, .2, 1)))),
-                      ),
-                      Positioned(
-                        left: 28,
-                        top: 250,
-                        child: Opacity(
-                          opacity: _seg(t, 3.0, 0.6),
-                          child: Transform.translate(
-                            offset: Offset(0, 8 * (1 - _seg(t, 3.0, 0.6))),
-                            child: Text(tagline, style: TextStyle(color: c.onHero, fontSize: 15)),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              left: 28,
-              top: top,
-              width: 176,
-              height: 44,
-              child: Transform.translate(
-                offset: move,
-                child: Transform.scale(
-                  scale: scale,
-                  child: FittedBox(
-                    alignment: Alignment.centerLeft,
-                    fit: BoxFit.scaleDown,
-                    child: _Lockup(t: t, color: c.onHero),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        );
-      },
+    return const ColoredBox(
+      color: splashGreen,
+      child: Center(
+        child: SizedBox.square(
+          dimension: splashLogoSize,
+          child: CustomPaint(painter: _LogoPainter(0, light: false)),
+        ),
+      ),
     );
   }
 }
 
-class _Lockup extends StatelessWidget {
-  const _Lockup({required this.t, required this.color});
+// Logo de cuatro cuadrados que pasa del aspecto de la pantalla de carga (`e` = 0) al del lockup de Acceso (`e` = 1), colores incluidos.
+class _LogoPainter extends CustomPainter {
+  const _LogoPainter(this.e, {this.colorProgress, this.light = false, this.finalColors});
 
-  final double t;
-  final Color color;
+  final double e;
+  final double? colorProgress;
+  final bool light;
+  final List<Color>? finalColors;
 
-  @override
-  Widget build(BuildContext context) {
-    const word = 'Cuadra';
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SizedBox(width: 44, height: 44, child: CustomPaint(painter: _QuadsPainter(t))),
-        const SizedBox(width: 14),
-        for (var i = 0; i < word.length; i++)
-          Opacity(
-            opacity: _seg(t, 0.6 + 0.08 * i, 0.55, _letterCurve),
-            child: Transform.translate(
-              offset: Offset(0, 22 * (1 - _seg(t, 0.6 + 0.08 * i, 0.55, _letterCurve))),
-              child: Text(
-                word[i],
-                style: displayStyle(34, weight: FontWeight.w600, color: color, height: 44 / 34).copyWith(letterSpacing: -0.8),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-// Cuadrado de 2×2 piezas redondeadas que aparecen una a una con rebote.
-class _QuadsPainter extends CustomPainter {
-  _QuadsPainter(this.t);
-
-  final double t;
-
-  static const _pieces = [
-    (Offset(0, 0), Colors.white, 1.0, 0.1),
-    (Offset(25, 0), _mint, 1.0, 0.22),
-    (Offset(0, 25), _mint, 0.6, 0.34),
-    (Offset(25, 25), Colors.white, 1.0, 0.46),
-  ];
+  static const _mint = Color(0xFF9FE3C8);
+  static const _start = [Color(0xFFFFFFFF), _mint, Color(0x969FE3C8), Color(0xFFFFFFFF)];
 
   @override
   void paint(Canvas canvas, Size size) {
-    for (final (origin, color, opacity, delay) in _pieces) {
-      final p = _seg(t, delay, 0.6, _popCurve);
-      if (p <= 0) continue;
-      canvas.save();
-      canvas.translate(origin.dx + 9.5, origin.dy + 9.5);
-      canvas.rotate(-20 * math.pi / 180 * (1 - p));
-      canvas.scale(math.max(p, 0));
+    final side = _lerp(_splashSide, _finalSide, e);
+    final gap = _lerp(_splashGap, _finalGap, e);
+    final radius = _lerp(_splashRadius, side * .32, e);
+    final end = finalColors ?? _start;
+    final k = colorProgress ?? e;
+    final total = 2 * side + gap;
+    final origin = Offset((size.width - total) / 2, (size.height - total) / 2);
+    for (var i = 0; i < 4; i++) {
+      final left = origin.dx + (i.isEven ? 0 : side + gap);
+      final top = origin.dy + (i < 2 ? 0 : side + gap);
       canvas.drawRRect(
-        RRect.fromRectAndRadius(const Rect.fromLTWH(-9.5, -9.5, 19, 19), const Radius.circular(6)),
-        Paint()..color = color.withValues(alpha: opacity * math.min(1, p * 1.4)),
+        RRect.fromRectAndRadius(Rect.fromLTWH(left, top, side, side), Radius.circular(radius)),
+        Paint()..color = Color.lerp(_start[i], end[i], k)!,
       );
-      canvas.restore();
+    }
+  }
+
+  static double _lerp(double a, double b, double t) => a + (b - a) * t;
+
+  @override
+  bool shouldRepaint(_LogoPainter old) => old.e != e || old.colorProgress != colorProgress || old.finalColors != finalColors;
+}
+
+class _DiscPainter extends CustomPainter {
+  const _DiscPainter(this.center, this.radius);
+
+  final Offset center;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawCircle(center, radius, Paint()..color = splashGreen);
+  }
+
+  @override
+  bool shouldRepaint(_DiscPainter old) => old.center != center || old.radius != radius;
+}
+
+enum _Stage { holding, playing, fading, done }
+
+// Lo que Acceso necesita saber de la intro. `form` y `backdrop` van de 0 a 1; con la intro terminada valen 1.
+class AuthIntroScope extends InheritedWidget {
+  const AuthIntroScope({
+    super.key,
+    required this.form,
+    required this.backdrop,
+    required this.markHidden,
+    required this.lockup,
+    required this.managed,
+    required this.attach,
+    required this.detach,
+    required super.child,
+  });
+
+  final Animation<double> form;
+  final Animation<double> backdrop;
+  // El logo de Acceso se oculta mientras el de la intro viaja hacia su sitio.
+  final bool markHidden;
+  // Esquina superior izquierda del logo de Acceso en pantalla, que Acceso publica una vez medido su diseño.
+  final ValueNotifier<Offset?> lockup;
+  // La intro gobierna la entrada de Acceso; si no, Acceso lleva la suya.
+  final bool managed;
+  final VoidCallback attach;
+  final VoidCallback detach;
+
+  static AuthIntroScope? maybeOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<AuthIntroScope>();
+
+  @override
+  bool updateShouldNotify(AuthIntroScope old) =>
+      markHidden != old.markHidden || managed != old.managed || form != old.form || backdrop != old.backdrop;
+}
+
+// Capa sobre toda la app: sostiene la pantalla de carga hasta resolver la sesión y, sin sesión, la convierte en Acceso moviendo el logo hasta su sitio.
+// Vive encima del navegador, así que el logo cruza de la carga a Acceso sin cambiar de ruta.
+class AuthIntroLayer extends ConsumerStatefulWidget {
+  const AuthIntroLayer({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  ConsumerState<AuthIntroLayer> createState() => _AuthIntroLayerState();
+}
+
+class _AuthIntroLayerState extends ConsumerState<AuthIntroLayer> with TickerProviderStateMixin {
+  late final AnimationController _run = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: introMillis),
+  );
+  late final AnimationController _fade = AnimationController(vsync: this, duration: const Duration(milliseconds: 180));
+  late final Animation<double> _form = _run.drive(CurveTween(curve: const Interval(_travelEnd / introMillis, 1)));
+  late final Animation<double> _backdrop = _run.drive(
+    CurveTween(curve: const Interval(_holdEnd / introMillis, _travelEnd / introMillis, curve: Curves.easeInOutCubic)),
+  );
+  _Stage _stage = _Stage.holding;
+  final _lockup = ValueNotifier<Offset?>(null);
+  int _attached = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _run.addStatusListener((status) {
+      if (status == AnimationStatus.completed && _stage == _Stage.playing) setState(() => _stage = _Stage.done);
+    });
+    _fade.addStatusListener((status) {
+      if (status == AnimationStatus.completed && _stage == _Stage.fading) setState(() => _stage = _Stage.done);
+    });
+    AuthIntroPolicy.epoch.addListener(_replay);
+  }
+
+  bool _listening = false;
+
+  // Se engancha aquí y no en initState porque resolver la sesión consulta si el movimiento está reducido, que necesita el contexto.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_listening) return;
+    _listening = true;
+    ref.listenManual(authStateProvider, (_, next) => _resolve(next), fireImmediately: true);
+  }
+
+  @override
+  void dispose() {
+    AuthIntroPolicy.epoch.removeListener(_replay);
+    _run.dispose();
+    _fade.dispose();
+    _lockup.dispose();
+    super.dispose();
+  }
+
+  void _resolve(AsyncValue<Object?> auth) {
+    if (_stage != _Stage.holding) return;
+    if (!auth.hasValue) {
+      // Mientras se resuelve la sesión solo corre el tramo en que el logo no se mueve.
+      if (!_run.isAnimating && _run.value == 0) {
+        _run.animateTo(
+          _holdEnd / introMillis,
+          duration: const Duration(milliseconds: _holdEnd),
+          curve: Curves.linear,
+        );
+      }
+      return;
+    }
+    if (auth.value != null) {
+      _fadeOut();
+    } else if (AuthIntroPolicy.suppressed) {
+      _finish();
+    } else if (_reduced) {
+      _fadeOut(const Duration(milliseconds: 150));
+    } else {
+      setState(() => _stage = _Stage.playing);
+      _run.forward();
+    }
+  }
+
+  bool get _reduced => MediaQuery.disableAnimationsOf(context);
+
+  void _finish() {
+    _run.value = 1;
+    setState(() => _stage = _Stage.done);
+  }
+
+  void _fadeOut([Duration duration = const Duration(milliseconds: 180)]) {
+    // Con sesión no hay Acceso debajo; sin ella (movimiento reducido) Acceso se muestra ya en su estado final.
+    _run.value = 1;
+    _fade.duration = duration;
+    setState(() => _stage = _Stage.fading);
+    _fade.forward(from: 0);
+  }
+
+  void _skip() {
+    if (_stage == _Stage.playing) {
+      _finish();
+    }
+  }
+
+  // La app vuelve a primer plano sin sesión: si Acceso está a la vista la intro se rehace entera desde el fotograma 0.
+  void _replay() {
+    if (!mounted || _attached == 0) return;
+    if (AuthIntroPolicy.suppressed) {
+      _finish();
+    } else if (_reduced) {
+      _run.value = 1;
+      _fade.duration = const Duration(milliseconds: 150);
+      setState(() => _stage = _Stage.fading);
+      _fade.forward(from: 0);
+    } else {
+      _fade.value = 0;
+      _run.value = 0;
+      setState(() => _stage = _Stage.playing);
+      _run.forward();
     }
   }
 
   @override
-  bool shouldRepaint(_QuadsPainter old) => old.t != t;
-}
-
-class _Ring extends StatelessWidget {
-  const _Ring({required this.t, required this.delay, required this.left});
-
-  final double t;
-  final double delay;
-  final double left;
-
-  @override
   Widget build(BuildContext context) {
-    final p = _seg(t, delay, 1.5, Curves.easeOut);
-    if (p <= 0 || p >= 1) return const SizedBox.shrink();
-    return Positioned(
-      left: left,
-      top: 240,
-      child: Opacity(
-        opacity: 0.5 * (1 - p),
-        child: Transform.scale(
-          scale: ui.lerpDouble(0.3, 3.4, p)!,
-          child: Container(
-            width: 120,
-            height: 120,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: _mint, width: 2),
-            ),
+    final hidden = _stage == _Stage.holding || _stage == _Stage.playing;
+    return AuthIntroScope(
+      form: _form,
+      backdrop: _backdrop,
+      markHidden: hidden,
+      lockup: _lockup,
+      managed: true,
+      attach: () => _attached++,
+      detach: () => _attached--,
+      child: Stack(
+        textDirection: TextDirection.ltr,
+        children: [
+          Positioned.fill(child: widget.child),
+          if (_stage != _Stage.done) Positioned.fill(child: _overlay(context)),
+        ],
+      ),
+    );
+  }
+
+  Widget _overlay(BuildContext context) {
+    if (_stage == _Stage.fading) {
+      return IgnorePointer(
+        child: AnimatedBuilder(
+          animation: _fade,
+          builder: (context, child) => Opacity(opacity: 1 - _fade.value, child: child),
+          child: const SplashFrame(),
+        ),
+      );
+    }
+    final size = MediaQuery.sizeOf(context);
+    final c = context.colors;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final screenCenter = Offset(size.width / 2, size.height / 2);
+    // Radio que cubre la pantalla entera desde su centro (más 2 dp para que no quede ningún píxel de borde sin cubrir).
+    final coverRadius = math.sqrt(screenCenter.dx * screenCenter.dx + screenCenter.dy * screenCenter.dy) + 2;
+    final finalColors = dark
+        ? [c.accent, const Color(0xFF9FE3C8), const Color(0xFF6FD6AE), c.accent]
+        : [const Color(0xFF0F6B4F), const Color(0xFF3DBE92), const Color(0xFF9FE3C8), const Color(0xFF0F6B4F)];
+    final word = Text(
+      'Cuadra',
+      style: displayStyle(22, weight: FontWeight.w600, color: c.ink).copyWith(letterSpacing: -0.5),
+    );
+
+    return AuthTextScale(
+      child: Material(
+        type: MaterialType.transparency,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _skip,
+          child: AnimatedBuilder(
+            animation: Listenable.merge([_run, _lockup]),
+            builder: (context, _) {
+              final lockup = _lockup.value ?? Offset(pageMargin(context), MediaQuery.paddingOf(context).top + 16);
+              final target = lockup + const Offset(_markSize / 2, _markSize / 2);
+              final ms = _run.value * introMillis;
+              final e = Curves.easeInOutCubic.transform(((ms - _holdEnd) / (_travelEnd - _holdEnd)).clamp(0.0, 1.0));
+              final center = Offset.lerp(screenCenter, target, e)!;
+              final colorProgress = Curves.easeInOutCubic.transform(((e - .35) / .65).clamp(0.0, 1.0));
+              final wordT = Curves.easeOutCubic.transform(((ms - _wordStart) / (_wordEnd - _wordStart)).clamp(0.0, 1.0));
+              return Stack(
+                children: [
+                  Positioned.fill(child: CustomPaint(painter: _DiscPainter(center, coverRadius * (1 - e)))),
+                  Positioned(
+                    left: center.dx - splashCanvas / 2,
+                    top: center.dy - splashCanvas / 2,
+                    width: splashCanvas,
+                    height: splashCanvas,
+                    child: CustomPaint(
+                      painter: _LogoPainter(e, colorProgress: colorProgress, finalColors: finalColors),
+                    ),
+                  ),
+                  Positioned(
+                    left: lockup.dx + _markSize + _markSize * .26,
+                    top: lockup.dy,
+                    height: _markSize,
+                    child: Center(
+                      child: Opacity(
+                        opacity: wordT,
+                        child: Transform.translate(offset: Offset(-8 * (1 - wordT), 0), child: word),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),
     );
   }
-}
-
-class _CoinSpec {
-  const _CoinSpec(this.left, this.top, this.size, this.delay);
-
-  final double left;
-  final double top;
-  final double size;
-  final double delay;
-}
-
-const _coins = [
-  _CoinSpec(48, 560, 14, 0.3),
-  _CoinSpec(320, 600, 18, 0.7),
-  _CoinSpec(110, 680, 10, 1.0),
-  _CoinSpec(270, 520, 12, 1.2),
-  _CoinSpec(200, 640, 16, 1.4),
-];
-
-// Monedas difusas que flotan hacia arriba por detrás del logo.
-class _Coin extends StatelessWidget {
-  const _Coin({required this.t, required this.coin});
-
-  final double t;
-  final _CoinSpec coin;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = _seg(t, coin.delay, 2.2, Curves.easeInOut);
-    if (p <= 0 || p >= 1) return const SizedBox.shrink();
-    final opacity = p < 0.3 ? 0.5 * p / 0.3 : 0.5 * (1 - (p - 0.3) / 0.7);
-    return Positioned(
-      left: coin.left,
-      top: coin.top + ui.lerpDouble(40, -120, p)!,
-      child: Opacity(
-        opacity: opacity.clamp(0.0, 1.0),
-        child: Container(
-          width: coin.size,
-          height: coin.size,
-          decoration: const BoxDecoration(color: Color(0x59FFFFFF), shape: BoxShape.circle),
-        ),
-      ),
-    );
-  }
-}
-
-// La curva se dibuja de izquierda a derecha sobre el trazado del lienzo (390×120).
-class _CurvePainter extends CustomPainter {
-  _CurvePainter(this.progress);
-
-  final double progress;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (progress <= 0) return;
-    final path = Path()
-      ..moveTo(20, 90)
-      ..cubicTo(70, 70, 90, 100, 140, 70)
-      ..cubicTo(190, 40, 220, 40, 260, 56)
-      ..cubicTo(300, 72, 340, 20, 372, 10);
-    final metric = path.computeMetrics().first;
-    canvas.scale(size.width / 390, size.height / 120);
-    canvas.drawPath(
-      metric.extractPath(0, metric.length * progress),
-      Paint()
-        ..color = _mint
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
-        ..strokeCap = StrokeCap.round,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_CurvePainter old) => old.progress != progress;
 }

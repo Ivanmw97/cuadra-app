@@ -3,7 +3,10 @@ import 'package:cuadra/core/theme/app_theme.dart';
 import 'package:cuadra/core/theme/theme_prefs.dart';
 import 'package:cuadra/dev/fake_services.dart';
 import 'package:cuadra/dev/mock_data.dart';
+import 'package:cuadra/features/auth/auth_decor.dart';
+import 'package:cuadra/features/auth/auth_widgets.dart';
 import 'package:cuadra/features/auth/auth_intro_policy.dart';
+import 'package:cuadra/core/theme/contrast.dart';
 import 'package:cuadra/features/auth/auth_screen.dart';
 import 'package:cuadra/features/auth/signup_screen.dart';
 import 'package:cuadra/providers/providers.dart';
@@ -22,15 +25,19 @@ Future<void> pump(
   Widget screen, {
   bool reduceMotion = false,
   double width = 360,
+  double height = 800,
   double scale = 1.15,
   FakeAuthService? auth,
+  // Las tarjetas flotantes se quedan quietas salvo en las pruebas que miden su movimiento: así los fotogramas son comparables y la pantalla se asienta.
+  bool floating = false,
 }) async {
   SharedPreferences.setMockInitialValues({});
-  tester.view.physicalSize = Size(width, 800);
+  tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   container = ProviderContainer(
     overrides: [
+      authFloatingProvider.overrideWithValue(floating),
       authServiceProvider.overrideWithValue(auth ?? FakeAuthService(signedIn: false)),
       profileServiceProvider.overrideWithValue(FakeProfileService(mockProfile)),
       sharedPreferencesProvider.overrideWithValue(await SharedPreferences.getInstance()),
@@ -63,7 +70,7 @@ void main() {
     }
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.text('Bienvenido'), findsOneWidget);
+    expect(find.text('Tus cuentas,'), findsOneWidget);
     expect(find.text('Continuar con Google'), findsOneWidget);
     expect(find.text('Entrar'), findsOneWidget);
   });
@@ -72,14 +79,14 @@ void main() {
     await pump(tester, const AuthScreen(), reduceMotion: true);
     await tester.pump(const Duration(milliseconds: 200));
     expect(tester.takeException(), isNull);
-    expect(find.text('Bienvenido'), findsOneWidget);
+    expect(find.text('Tus cuentas,'), findsOneWidget);
   });
 
   testWidgets('Entrar con cualquier correo y contraseña entra a la demo', (tester) async {
     await pump(tester, const AuthScreen(), reduceMotion: true);
     await tester.pump(const Duration(milliseconds: 200));
-    await tester.enterText(find.widgetWithText(TextField, 'Correo electrónico'), 'cualquiera@x.com');
-    await tester.enterText(find.widgetWithText(TextField, 'Contraseña'), 'lo-que-sea');
+    await tester.enterText(find.byType(TextField).at(0), 'cualquiera@x.com');
+    await tester.enterText(find.byType(TextField).at(1), 'lo-que-sea');
     await tester.tap(find.text('Entrar'));
     await tester.pumpAndSettle();
     expect(container.read(authStateProvider).value, FakeAuthService.user);
@@ -107,7 +114,7 @@ void main() {
     await pump(tester, const SignUpScreen(), width: 320);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.text('Crea tu cuenta'), findsOneWidget);
+    expect(find.textContaining('Crea tu', findRichText: true), findsOneWidget);
     await tester.ensureVisible(find.text('Registrarse con Google'));
     expect(find.text('Registrarse con Google'), findsOneWidget);
     await tester.ensureVisible(find.text('Crear cuenta'));
@@ -149,7 +156,7 @@ void main() {
       return capture(tester);
     }
 
-    testWidgets('saltar la secuencia deja exactamente el último fotograma: panel, marca y campos', (tester) async {
+    testWidgets('saltar la secuencia deja exactamente el último fotograma: marca, tarjetas y campos', (tester) async {
       final played = await render(tester, suppressed: false);
       await tester.pumpWidget(const SizedBox());
       final skipped = await render(tester, suppressed: true);
@@ -159,7 +166,7 @@ void main() {
     testWidgets('la captura distingue un fotograma intermedio del final, así que la comparación es significativa', (tester) async {
       AuthIntroPolicy.suppressed = false;
       await pump(tester, RepaintBoundary(key: boundary, child: const AuthScreen()), width: 384, scale: 1);
-      for (var i = 0; i < 10; i++) {
+      for (var i = 0; i < 3; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
       final middle = await capture(tester);
@@ -183,10 +190,156 @@ void main() {
       AuthIntroPolicy.suppressed = true;
       await pump(tester, const AuthScreen());
       await tester.pump();
-      for (final text in ['Bienvenido', 'Entrar', 'Continuar con Google']) {
+      for (final text in ['Tus cuentas,', 'Entrar', 'Continuar con Google']) {
         final opacities = tester.widgetList<Opacity>(find.ancestor(of: find.text(text), matching: find.byType(Opacity)));
         expect(opacities.every((o) => o.opacity == 1), isTrue, reason: text);
       }
+    });
+  });
+
+  group('diseño y animación', () {
+    testWidgets('el acceso muestra los textos clave', (tester) async {
+      await pump(tester, const AuthScreen(), reduceMotion: true, width: 384, scale: 1);
+      await tester.pump();
+      for (final text in [
+        'Cuadra',
+        'Tus cuentas,',
+        'claras.',
+        'Entra para ver tu saldo, tus gastos y tus espacios compartidos.',
+        'Correo electrónico',
+        'Contraseña',
+        '¿Olvidaste la contraseña?',
+        'Entrar',
+        'o',
+        'Continuar con Google',
+        'Ingreso',
+        '+312,40 €',
+        'Café',
+        '−2,80 €',
+      ]) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+      expect(find.text('tu@correo.com'), findsOneWidget);
+      expect(find.textContaining('¿No tienes cuenta?', findRichText: true), findsOneWidget);
+    });
+
+    testWidgets('la hoja Recuperar contraseña usa el campo y el botón nuevos y conserva su lógica', (tester) async {
+      await pump(tester, const AuthScreen(), reduceMotion: true, width: 384, scale: 1);
+      await tester.pump();
+      await tester.tap(find.text('¿Olvidaste la contraseña?'));
+      await tester.pumpAndSettle();
+      expect(find.text('Recuperar contraseña'), findsOneWidget);
+      expect(find.byType(AuthField), findsNWidgets(3), reason: 'dos del acceso y uno de la hoja');
+      await tester.tap(find.text('Enviar enlace'));
+      await tester.pumpAndSettle();
+      expect(find.text('Escribe un correo válido.'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).last, 'yo@correo.com');
+      await tester.tap(find.text('Enviar enlace'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('recibirás un enlace'), findsOneWidget);
+    });
+
+    testWidgets('en pantallas bajas Acceso oculta el subtítulo y conserva el resto', (tester) async {
+      await pump(tester, const AuthScreen(), reduceMotion: true, width: 360, height: 560, scale: 1.15);
+      await tester.pump();
+      for (var i = 0; i < 5; i++) {
+        await tester.pump();
+      }
+      expect(find.text('Entra para ver tu saldo, tus gastos y tus espacios compartidos.'), findsNothing);
+      for (final text in ['Tus cuentas,', 'claras.', 'Entrar', 'Continuar con Google', '¿Olvidaste la contraseña?']) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+    });
+
+    testWidgets('el registro muestra los textos clave', (tester) async {
+      await pump(tester, const SignUpScreen(), reduceMotion: true, width: 384, scale: 1);
+      await tester.pump();
+      for (final text in [
+        'Crea tu',
+        'cuenta.',
+        'Tarda menos de un minuto.',
+        'Nombre',
+        'Apellidos',
+        'Correo electrónico',
+        'Contraseña',
+        'Crear cuenta',
+        'Registrarse con Google',
+      ]) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+      expect(find.textContaining('Acepto los', findRichText: true), findsOneWidget);
+      expect(find.textContaining('¿Ya tienes cuenta?', findRichText: true), findsOneWidget);
+    });
+
+    for (final screen in [('acceso', const AuthScreen()), ('registro', const SignUpScreen())]) {
+      testWidgets('con reducir movimiento ${screen.$1} no deja animaciones pendientes', (tester) async {
+        await pump(tester, screen.$2, reduceMotion: true, floating: true);
+        await tester.pump();
+        expect(tester.binding.hasScheduledFrame, isFalse);
+        await tester.pump(const Duration(seconds: 3));
+        expect(tester.binding.hasScheduledFrame, isFalse, reason: 'ni siquiera flotan las tarjetas');
+      });
+    }
+
+    testWidgets('la entrada dura menos de 1,2 s y deja todo visible', (tester) async {
+      await pump(tester, const AuthScreen(), width: 384, scale: 1);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1150));
+      for (final text in ['Tus cuentas,', 'Entrar', 'Continuar con Google', 'Café']) {
+        final opacities = tester.widgetList<Opacity>(find.ancestor(of: find.text(text), matching: find.byType(Opacity)));
+        expect(opacities.every((o) => o.opacity == 1), isTrue, reason: text);
+      }
+    });
+
+    testWidgets('las tarjetas flotan tras la entrada y se detienen con la app en segundo plano', (tester) async {
+      await pump(tester, const AuthScreen(), width: 384, scale: 1, floating: true);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1200));
+      double y() => tester.getTopLeft(find.text('Ingreso')).dy;
+      final rest = y();
+      await tester.pump(const Duration(milliseconds: 1250));
+      expect((y() - rest).abs(), greaterThan(3), reason: 'se mueven');
+      expect((y() - rest).abs(), lessThanOrEqualTo(8), reason: 'dentro de ±7 dp');
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      final paused = y();
+      await tester.pump(const Duration(seconds: 2));
+      expect(y(), paused, reason: 'quietas en segundo plano');
+      expect(tester.binding.hasScheduledFrame, isFalse);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 1000));
+      expect(y(), isNot(paused), reason: 'al volver reanudan');
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('el texto apagado y el acento cumplen 4,5:1 en claro y oscuro', (tester) async {
+      for (final brightness in [Brightness.light, Brightness.dark]) {
+        final c = AppColors.of(brightness, AccentId.esmeralda);
+        expect(contrastRatio(c.muted, c.bg), greaterThanOrEqualTo(4.5), reason: '$brightness apagado sobre fondo');
+        expect(contrastRatio(c.muted, c.surface), greaterThanOrEqualTo(4.5), reason: '$brightness apagado sobre superficie');
+        expect(contrastRatio(c.accent, c.bg), greaterThanOrEqualTo(4.5), reason: '$brightness acento sobre fondo');
+        expect(contrastRatio(c.accent, c.surface), greaterThanOrEqualTo(4.5), reason: '$brightness acento sobre superficie');
+        expect(contrastRatio(c.accent, c.accentSoft), greaterThanOrEqualTo(4.5), reason: '$brightness acento sobre suave');
+        expect(contrastRatio(c.bg, c.ink), greaterThanOrEqualTo(4.5), reason: '$brightness botón principal');
+      }
+    });
+
+    testWidgets('con foco el campo estrena borde de acento y la etiqueta cambia de color', (tester) async {
+      await pump(tester, const AuthScreen(), reduceMotion: true, width: 384, scale: 1);
+      await tester.pump();
+      final c = AppColors.of(Brightness.light, AccentId.esmeralda);
+      Color label() => tester.widget<Text>(find.text('Correo electrónico')).style!.color!;
+      expect(label(), c.muted);
+      await tester.tap(find.byType(TextField).at(0));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(label(), c.accent);
     });
   });
 
@@ -238,10 +391,10 @@ void main() {
       }))!;
     }
 
-    // Fotogramas 0, 1 s y final de la secuencia, contados desde el primer fotograma tras montar o volver.
+    // Fotogramas 0, 400 ms y final de la secuencia, contados desde el primer fotograma tras montar o volver.
     Future<List<Uint8List>> frames(WidgetTester tester) async {
       final first = await capture(tester);
-      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 400));
       final middle = await capture(tester);
       for (var i = 0; i < 36; i++) {
         await tester.pump(const Duration(milliseconds: 100));
@@ -258,7 +411,7 @@ void main() {
 
     void expectSame(List<Uint8List> actual, List<Uint8List> expected, String what) {
       expect(actual[0], expected[0], reason: '$what: empieza en el fotograma 0');
-      expect(actual[1], expected[1], reason: '$what: a 1 s va por el mismo punto');
+      expect(actual[1], expected[1], reason: '$what: a 400 ms va por el mismo punto');
       expect(actual[2], expected[2], reason: '$what: acaba en el mismo estado final');
     }
 

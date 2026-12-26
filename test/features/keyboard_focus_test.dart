@@ -2,6 +2,7 @@ import 'package:cuadra/data/repositories/memory_repository.dart';
 import 'package:cuadra/domain/models/debt.dart';
 import 'package:cuadra/domain/models/goal.dart';
 import 'package:cuadra/features/accounts/account_form.dart';
+import 'package:cuadra/features/auth/auth_decor.dart';
 import 'package:cuadra/features/auth/auth_screen.dart';
 import 'package:cuadra/features/auth/signup_screen.dart';
 import 'package:cuadra/features/budgets/budgets_screen.dart';
@@ -106,7 +107,14 @@ void main() {
   ];
   for (final (name, build, trigger) in cases) {
     testWidgets('«$name»: todos sus campos conservan foco y texto con el teclado animado', (tester) async {
-      final h = await pumpPhone(tester, const Phone(384, 832), (_) => build(), disableAnimations: false);
+      // Las tarjetas flotantes del acceso animan en bucle y no dejarían asentarse la pantalla.
+      final h = await pumpPhone(
+        tester,
+        const Phone(384, 832),
+        (_) => build(),
+        disableAnimations: false,
+        overrides: [authFloatingProvider.overrideWithValue(false)],
+      );
       addTearDown(tester.view.resetViewInsets);
       if (trigger != null) {
         await tester.tap(trigger().first);
