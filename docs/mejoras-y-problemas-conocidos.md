@@ -20,6 +20,8 @@ Registro vivo de lo pendiente en Cuadra móvil. Cada entrada lleva un identifica
 | P-07 | media | abierto | La app no se ha probado en iPhone: zonas seguras, teclado, gesto de volver deslizando y pantallas pequeñas. |
 | P-08 | baja | abierto | El glifo de Google es provisional. Sustituirlo por el recurso oficial antes de publicar en tiendas. |
 | P-09 | media | abierto | App Store exige ofrecer «Iniciar sesión con Apple» (u otra opción equivalente) si la app ofrece acceso con Google. Decidir antes de publicar en iOS. |
+| P-12 | media | abierto | Contraste de los textos sobre las portadas de las metas de ahorro: «46 %» oscuro sobre azul en claro y «100 %» blanco sobre turquesa claro en oscuro apenas se leen. `goals_screen.dart` lee el color del tema como lo hacía la tarjeta Visa. Revisar también la portada de los préstamos (`LoanArt`). |
+| P-13 | baja | abierto | En Ahorros, la cabecera «Ahorrado · Objetivo · Progreso» queda apretada y, con texto grande, parte los importes en dos líneas. |
 
 ## Mejoras pendientes
 
@@ -35,7 +37,6 @@ Registro vivo de lo pendiente en Cuadra móvil. Cada entrada lleva un identifica
 | M-08 | baja | abierto | Entornos separados (flavors) para desarrollo y producción. |
 | M-09 | baja | abierto | Integración continua con `flutter analyze` y `flutter test`. |
 | M-10 | baja | abierto | Protección de la rama `main` en GitHub. |
-| M-11 | baja | abierto | Capturas en el README. |
 | M-12 | baja | abierto | Evaluar apps complementarias para Wear OS y watchOS. |
 
 ## Decisiones abiertas
@@ -49,4 +50,6 @@ Registro vivo de lo pendiente en Cuadra móvil. Cada entrada lleva un identifica
 
 | ID | Versión | Descripción |
 |----|---------|-------------|
-| — | — | Aún no hay versiones publicadas. |
+| M-11 | 0.2.1 | Capturas en el README y galería de pantallas en iPhone y Android, en claro y oscuro. |
+| P-10 | 0.2.1 | Contraste de la tarjeta Visa en Deudas con tema claro: el texto salía oscuro sobre verde oscuro (1,34:1). Ahora usa el color de texto de la portada. |
+| P-11 | 0.2.1 | Raya duplicada sobre el título al abrir la hoja de nuevo movimiento: el asa de Material se dibujaba encima de la propia. |
