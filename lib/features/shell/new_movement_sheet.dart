@@ -12,6 +12,8 @@ Future<void> showMovementSheet(BuildContext context, {Movement? editing, Movemen
     context: context,
     isScrollControlled: true,
     useRootNavigator: true,
+    // La hoja dibuja su propia asa: la del tema quedaría flotando por encima de ella.
+    showDragHandle: false,
     backgroundColor: Colors.transparent,
     elevation: 0,
     barrierColor: const Color(0x730A140F),
