@@ -10,6 +10,7 @@ import 'package:cuadra/features/debts/debt_sheets.dart';
 import 'package:cuadra/features/goals/goal_form.dart';
 import 'package:cuadra/features/profile/profile_screen.dart';
 import 'package:cuadra/features/settings/categories_screen.dart';
+import 'package:cuadra/domain/models/movement.dart';
 import 'package:cuadra/features/shell/new_movement_sheet.dart';
 import 'package:cuadra/features/spaces/spaces_screen.dart';
 import 'package:cuadra/dev/mock_data.dart';
@@ -159,5 +160,53 @@ void main() {
       await animateKeyboard(tester, from: 0, to: 300);
       expectFocused(tester, field, 'al reabrir');
     });
+  }
+
+  // Minimizar el teclado del sistema deja el campo con foco: la zona del teclado numérico tiene que volver, con sus teclas pulsables.
+  for (final phone in [const Phone(384, 832), const Phone(320, 640, scale: 1.15)]) {
+    for (final editing in [false, true]) {
+      testWidgets('al ocultar el teclado del sistema vuelve el numérico, ${editing ? 'en edición' : 'en alta'} a $phone', (tester) async {
+        final movement = (buildMockRepositories().movements as MemoryRepository<Movement>).items.first;
+        await pumpPhone(
+          tester,
+          phone,
+          (_) => opener2((c) => showMovementSheet(c, editing: editing ? movement : null)),
+          disableAnimations: false,
+        );
+        addTearDown(tester.view.resetViewInsets);
+        await tester.tap(find.text('abrir'));
+        await tester.pumpAndSettle();
+
+        Finder key(String label) => find.bySemanticsLabel(label);
+        expect(key('5').hitTestable(), findsOneWidget, reason: 'con la hoja recién abierta hay teclado numérico');
+
+        final field = find.byType(TextField);
+        await tester.tap(field);
+        await tester.showKeyboard(field);
+        await animateKeyboard(tester, from: 0, to: 300);
+        await tester.enterText(field, 'Cena');
+        await tester.pump();
+        expect(key('5'), findsNothing, reason: 'con el teclado del sistema el numérico se aparta');
+
+        await animateKeyboard(tester, from: 300, to: 0);
+        expect(tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus, isFalse, reason: 'se quitó el foco');
+        expect(tester.widget<TextField>(field).controller!.text, 'Cena');
+        for (final label in ['1', '5', '0', 'Coma']) {
+          expect(key(label), findsOneWidget, reason: 'tecla $label presente');
+          // En edición a pantalla baja el cuerpo se desplaza: la tecla se alcanza sin quedar tapada por Guardar.
+          await tester.ensureVisible(key(label));
+          await tester.pump();
+          expect(key(label).hitTestable(), findsOneWidget, reason: 'tecla $label pulsable sin teclado del sistema');
+          expect(tester.getRect(key(label)).height, greaterThanOrEqualTo(30), reason: 'la zona no está vacía');
+        }
+
+        await tester.tap(field);
+        await tester.showKeyboard(field);
+        await animateKeyboard(tester, from: 0, to: 300);
+        expectFocused(tester, field, 'al volver a tocar');
+        expect(key('5'), findsNothing, reason: 'el numérico se retira otra vez');
+        expect(tester.widget<TextField>(field).controller!.text, 'Cena');
+      });
+    }
   }
 }

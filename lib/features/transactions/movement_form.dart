@@ -47,7 +47,7 @@ class MovementForm extends ConsumerStatefulWidget {
   ConsumerState<MovementForm> createState() => _MovementFormState();
 }
 
-class _MovementFormState extends ConsumerState<MovementForm> {
+class _MovementFormState extends ConsumerState<MovementForm> with WidgetsBindingObserver {
   final _amount = TextEditingController();
   final _description = TextEditingController();
   final _descriptionFocus = FocusNode();
@@ -73,6 +73,7 @@ class _MovementFormState extends ConsumerState<MovementForm> {
   void initState() {
     super.initState();
     _descriptionFocus.addListener(_onFocusChange);
+    WidgetsBinding.instance.addObserver(this);
     final editing = _editing;
     if (editing != null) {
       _amount.text = moneyInput(editing.amountCents);
@@ -86,9 +87,27 @@ class _MovementFormState extends ConsumerState<MovementForm> {
   void dispose() {
     _amount.dispose();
     _description.dispose();
+    WidgetsBinding.instance.removeObserver(this);
     _descriptionFocus.removeListener(_onFocusChange);
     _descriptionFocus.dispose();
     super.dispose();
+  }
+
+  // Al minimizar el teclado del sistema el campo conserva el foco y la zona del teclado numérico quedaría vacía. Se quita el foco solo cuando
+  // el teclado llegó a verse y vuelve a 0, para no reaccionar a un 0 transitorio al abrir la hoja, al girar o mientras sube.
+  bool _keyboardSeen = false;
+
+  @override
+  void didChangeMetrics() {
+    final view = View.maybeOf(context);
+    if (view == null) return;
+    final bottom = view.viewInsets.bottom / view.devicePixelRatio;
+    if (bottom > 100) {
+      _keyboardSeen = true;
+    } else if (bottom == 0 && _keyboardSeen) {
+      _keyboardSeen = false;
+      if (_descriptionFocus.hasFocus) _descriptionFocus.unfocus();
+    }
   }
 
   void _onFocusChange() {
