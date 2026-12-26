@@ -332,16 +332,21 @@ class _MovementFormState extends ConsumerState<MovementForm> with WidgetsBinding
           onChanged: (value) => setState(() => _type = value),
         ),
         SizedBox(height: shortScreen ? 6 : 18),
-        Center(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              '$amountText €',
-              style: displayStyle(
-                shortScreen ? 34 : 56,
-                weight: FontWeight.w600,
-                color: _amount.text.isEmpty ? c.muted : c.ink,
-              ).copyWith(letterSpacing: -2),
+        // Tocar el importe devuelve el foco al teclado numérico: se quita el de la descripción, que cierra el teclado del sistema.
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => _descriptionFocus.unfocus(),
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                '$amountText €',
+                style: displayStyle(
+                  shortScreen ? 34 : 56,
+                  weight: FontWeight.w600,
+                  color: _amount.text.isEmpty ? c.muted : c.ink,
+                ).copyWith(letterSpacing: -2),
+              ),
             ),
           ),
         ),

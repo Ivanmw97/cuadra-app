@@ -209,4 +209,78 @@ void main() {
       });
     }
   }
+
+  for (final phone in [const Phone(384, 832), const Phone(320, 640, scale: 1.15)]) {
+    for (final editing in [false, true]) {
+      testWidgets('tocar el importe con el teclado de texto abierto vuelve al numérico, ${editing ? 'en edición' : 'en alta'} a $phone', (
+        tester,
+      ) async {
+        final movement = (buildMockRepositories().movements as MemoryRepository<Movement>).items.first;
+        await pumpPhone(
+          tester,
+          phone,
+          (_) => opener2((c) => showMovementSheet(c, editing: editing ? movement : null)),
+          disableAnimations: false,
+        );
+        addTearDown(tester.view.resetViewInsets);
+        await tester.tap(find.text('abrir'));
+        await tester.pumpAndSettle();
+
+        final field = find.byType(TextField);
+        await tester.tap(field);
+        await tester.showKeyboard(field);
+        await animateKeyboard(tester, from: 0, to: 300);
+        await tester.enterText(field, 'Cena');
+        await tester.pump();
+        expect(find.bySemanticsLabel('5'), findsNothing);
+
+        // Con el teclado abierto en pantallas bajas el cuerpo se ha desplazado hasta la descripción: se sube hasta ver el importe.
+        await tester.ensureVisible(find.textContaining('€').first);
+        await tester.pump();
+        await tester.tap(find.textContaining('€').first);
+        await tester.pump();
+        expect(tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus, isFalse, reason: 'la descripción pierde el foco');
+        expect(tester.testTextInput.isVisible, isFalse, reason: 'el teclado del sistema se cierra');
+        await animateKeyboard(tester, from: 300, to: 0);
+        expect(tester.widget<TextField>(field).controller!.text, 'Cena');
+        for (final label in ['1', '5', '0', 'Coma']) {
+          await tester.ensureVisible(find.bySemanticsLabel(label));
+          await tester.pump();
+          expect(find.bySemanticsLabel(label).hitTestable(), findsOneWidget, reason: 'tecla $label pulsable');
+        }
+        String amount() => tester.widget<Text>(find.textContaining('€').first).data!;
+        final before = amount();
+        // Borrar y luego un dígito: cambia el importe tanto en alta como en edición (con dos decimales ya escritos, un dígito solo se rechaza).
+        for (final key in [find.byIcon(Icons.backspace_outlined), find.bySemanticsLabel('5')]) {
+          await tester.ensureVisible(key);
+          await tester.pump();
+          await tester.tap(key);
+          await tester.pump();
+        }
+        expect(amount(), isNot(before), reason: 'las teclas escriben el importe');
+      });
+    }
+  }
+
+  testWidgets('atrás con el teclado abierto cierra la hoja sin errores', (tester) async {
+    final h = await pumpPhone(tester, const Phone(384, 832), (_) => opener2((c) => showMovementSheet(c)), disableAnimations: false);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.tap(find.text('abrir'));
+    await tester.pumpAndSettle();
+    final field = find.byType(TextField);
+    await tester.tap(field);
+    await tester.showKeyboard(field);
+    await animateKeyboard(tester, from: 0, to: 300);
+    await tester.enterText(field, 'Cena');
+    await tester.pump();
+
+    await tester.binding.handlePopRoute();
+    await animateKeyboard(tester, from: 300, to: 0);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TextField), findsNothing, reason: 'la hoja se cerró');
+    expect(find.text('abrir'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    expect(h.problems, isEmpty);
+  });
 }
