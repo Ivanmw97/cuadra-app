@@ -64,7 +64,7 @@ final flows = <Flow>[
   Flow(
     'Editar perfil',
     reach: [],
-    open: () => find.text('Iván'),
+    open: () => find.text('Dani'),
     cover: () => find.byType(ProfileScreen),
     last: () => find.text('Guardar'),
   ),

@@ -63,7 +63,7 @@ void main() {
       await tester.pump();
       expect(saveEnabled(tester), isTrue);
 
-      await tester.enterText(find.byType(TextField).first, 'Iván');
+      await tester.enterText(find.byType(TextField).first, 'Dani');
       await tester.pump();
       expect(saveEnabled(tester), isFalse, reason: 'volver al valor original lo desactiva otra vez');
     });
@@ -221,7 +221,7 @@ void main() {
           ),
         ],
       );
-      await tester.tap(find.text('Iván'));
+      await tester.tap(find.text('Dani'));
       await tester.pumpAndSettle();
       expect(find.text('PERFIL'), findsOneWidget);
     });

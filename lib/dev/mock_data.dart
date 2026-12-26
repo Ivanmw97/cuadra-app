@@ -12,10 +12,10 @@ import '../domain/models/movement.dart';
 import '../domain/models/space.dart';
 
 const mockProfile = <String, Object?>{
-  'email': 'ivan@cuadra.demo',
-  'first_name': 'Iván',
-  'last_name': 'Méndez',
-  'alias': 'Iván',
+  'email': 'dani@cuadra.demo',
+  'first_name': 'Daniel',
+  'last_name': 'Ortega',
+  'alias': 'Dani',
   'avatar_id': 'zorro',
   'onboarded': true,
 };
@@ -146,12 +146,12 @@ Repositories buildMockRepositories() {
     ),
     Debt(
       id: 'd-victor',
-      name: 'Deuda con Víctor',
+      name: 'Deuda con Marcos',
       kind: DebtKind.other,
       balanceCents: 30000,
       skin: 'coral',
       icon: 'familia',
-      lender: 'Víctor',
+      lender: 'Marcos',
       closedThrough: shiftMonth(thisMonth, -1),
     ),
   ];
@@ -184,9 +184,9 @@ MemorySpacesRepository buildMockSpaces() {
     ownerId: 'demo',
     memberIds: ['demo', 'maria', 'jona'],
     members: {
-      'demo': SpaceMember(name: 'Iván', email: 'ivan@cuadra.demo'),
-      'maria': SpaceMember(name: 'María', email: 'maria@cuadra.demo'),
-      'jona': SpaceMember(name: 'Jona', email: 'jona@cuadra.demo'),
+      'demo': SpaceMember(name: 'Dani', email: 'dani@cuadra.demo'),
+      'maria': SpaceMember(name: 'Lucía', email: 'lucia@cuadra.demo'),
+      'jona': SpaceMember(name: 'Pablo', email: 'pablo@cuadra.demo'),
     },
   );
   const invited = Space(
@@ -194,8 +194,8 @@ MemorySpacesRepository buildMockSpaces() {
     name: 'Piso compartido',
     ownerId: 'maria',
     memberIds: ['maria'],
-    members: {'maria': SpaceMember(name: 'María', email: 'maria@cuadra.demo')},
-    invitedEmails: ['ivan@cuadra.demo'],
+    members: {'maria': SpaceMember(name: 'Lucía', email: 'lucia@cuadra.demo')},
+    invitedEmails: ['dani@cuadra.demo'],
     kind: SpaceKind.ongoing,
   );
   return MemorySpacesRepository(

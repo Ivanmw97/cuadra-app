@@ -9,7 +9,7 @@ import '../domain/models/profile.dart';
 class FakeAuthService implements AuthService {
   FakeAuthService({bool signedIn = true}) : _current = signedIn ? user : null;
 
-  static const user = AppUser(id: 'demo', email: 'ivan@cuadra.demo', providers: ['password']);
+  static const user = AppUser(id: 'demo', email: 'dani@cuadra.demo', providers: ['password']);
 
   AppUser? _current;
   final _changes = StreamController<AppUser?>.broadcast(sync: true);
@@ -33,7 +33,7 @@ class FakeAuthService implements AuthService {
   Future<AppUser> signUp(String email, String password) async => _enter();
 
   @override
-  Future<GoogleSignInResult> signInWithGoogle() async => GoogleSignInResult(_enter(), 'Iván');
+  Future<GoogleSignInResult> signInWithGoogle() async => GoogleSignInResult(_enter(), 'Dani');
 
   @override
   Future<void> sendPasswordReset(String email) async {}
