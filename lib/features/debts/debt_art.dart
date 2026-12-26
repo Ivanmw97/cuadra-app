@@ -51,25 +51,30 @@ class CreditCardArt extends StatelessWidget {
               const Icon(Icons.credit_card, size: 22),
             ],
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Deuda financiada', style: TextStyle(fontSize: 11, color: _faded(context))),
-              Text(
-                formatMoney(debt.balanceCents),
-                style: displayStyle(30, weight: FontWeight.w600, color: DefaultTextStyle.of(context).style.color),
-              ),
-            ],
+          // Builder: el color del texto de la portada solo está en el contexto de dentro de ArtSurface.
+          Builder(
+            builder: (context) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Deuda financiada', style: TextStyle(fontSize: 11, color: _faded(context))),
+                Text(
+                  formatMoney(debt.balanceCents),
+                  style: displayStyle(30, weight: FontWeight.w600, color: DefaultTextStyle.of(context).style.color),
+                ),
+              ],
+            ),
           ),
           Column(
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(3),
-                child: LinearProgressIndicator(
-                  value: view.usagePercent / 100,
-                  minHeight: 5,
-                  backgroundColor: const Color(0x38FFFFFF),
-                  valueColor: AlwaysStoppedAnimation(DefaultTextStyle.of(context).style.color ?? Colors.white),
+                child: Builder(
+                  builder: (context) => LinearProgressIndicator(
+                    value: view.usagePercent / 100,
+                    minHeight: 5,
+                    backgroundColor: const Color(0x38FFFFFF),
+                    valueColor: AlwaysStoppedAnimation(DefaultTextStyle.of(context).style.color ?? Colors.white),
+                  ),
                 ),
               ),
               const SizedBox(height: 6),
