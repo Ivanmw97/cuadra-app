@@ -6,6 +6,23 @@ Lo pendiente y los problemas conocidos están en [docs/mejoras-y-problemas-conoc
 
 ## [Sin publicar]
 
+## [0.2.1] - 2026-12-26
+
+### Añadido
+
+- Galería de capturas de iPhone y Android, en claro y oscuro, y README nuevo con imagen de portada.
+- Utilidades para generar las capturas en `tool/capturas/`.
+
+### Cambiado
+
+- La demostración usa nombres, correos y personas ficticios.
+- iOS: plataforma mínima fijada en 15.0 en el `Podfile`, necesaria para compilar con Xcode 27, e integración de CocoaPods en el proyecto.
+
+### Corregido
+
+- Contraste del texto de la tarjeta Visa en Deudas con tema claro.
+- Raya duplicada sobre el título al abrir la hoja de nuevo movimiento.
+
 ## [0.2.0] - 2026-12-26
 
 ### Añadido
@@ -51,6 +68,7 @@ Primera versión de la app móvil, con las mismas funciones de datos que la web.
 - El buscador filtra bien y se rediseñó, sin la barra negra inferior.
 - Contraste de los textos sobre los colores que elige el usuario.
 
-[Sin publicar]: https://github.com/Ivanmw97/cuadra-app/compare/v0.2.0...HEAD
+[Sin publicar]: https://github.com/Ivanmw97/cuadra-app/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/Ivanmw97/cuadra-app/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/Ivanmw97/cuadra-app/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Ivanmw97/cuadra-app/releases/tag/v0.1.0
