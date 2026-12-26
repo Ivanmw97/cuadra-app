@@ -115,3 +115,9 @@ AGENTS.md
 shot.dart
 _shots_test.dart
 *.shot.png
+
+# Capturas nativas (pesadas): solo se versionan las ligeras de readme/ y la portada
+/docs/capturas/android/claro/
+/docs/capturas/android/oscuro/
+/docs/capturas/ios/claro/
+/docs/capturas/ios/oscuro/
